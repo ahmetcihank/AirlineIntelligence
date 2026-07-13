@@ -1,0 +1,37 @@
+package com.journey.airlinejourney.infrastructure.persistence;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+import com.journey.airlinejourney.domain.insight.JourneyInsight;
+import com.journey.airlinejourney.domain.insight.JourneyInsightRepository;
+
+public class InMemoryJourneyInsightRepository implements JourneyInsightRepository {
+
+	private final Map<String, List<JourneyInsight>> insightsByFlightKey = new ConcurrentHashMap<>();
+
+	@Override
+	public void save(JourneyInsight insight) {
+		if (insight == null) {
+			throw new IllegalArgumentException("insight cannot be null");
+		}
+		if (insight.flightKey() == null || insight.flightKey().isBlank()) {
+			return;
+		}
+		insightsByFlightKey.compute(insight.flightKey(), (flightKey, insights) -> {
+			List<JourneyInsight> updatedInsights = insights == null ? new ArrayList<>() : new ArrayList<>(insights);
+			updatedInsights.add(insight);
+			return List.copyOf(updatedInsights);
+		});
+	}
+
+	@Override
+	public List<JourneyInsight> findByFlightKey(String flightKey) {
+		if (flightKey == null || flightKey.isBlank()) {
+			return List.of();
+		}
+		return insightsByFlightKey.getOrDefault(flightKey, List.of());
+	}
+}

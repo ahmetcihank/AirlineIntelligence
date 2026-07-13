@@ -1,0 +1,8 @@
+package com.journey.airlinejourney.domain.signal;
+
+public enum JourneySignalType {
+	PAYMENT_FRICTION_DETECTED,
+	BASKET_ABANDONMENT_DETECTED,
+	PAYMENT_RELATED_ABANDONMENT_DETECTED,
+	PRICE_SENSITIVITY_INCREASED
+}

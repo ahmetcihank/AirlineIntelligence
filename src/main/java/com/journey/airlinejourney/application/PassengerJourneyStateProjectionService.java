@@ -1,8 +1,6 @@
 package com.journey.airlinejourney.application;
 
 import com.journey.airlinejourney.domain.journey.Journey;
-import com.journey.airlinejourney.domain.journeystate.PassengerJourneyState;
-import com.journey.airlinejourney.domain.journeystate.PassengerJourneyStateRepository;
 
 public class PassengerJourneyStateProjectionService {
 

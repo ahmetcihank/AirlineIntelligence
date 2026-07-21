@@ -1,4 +1,4 @@
-package com.journey.airlinejourney.domain.journeystate;
+package com.journey.airlinejourney.application;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -9,6 +9,9 @@ import com.journey.airlinejourney.domain.journeyevent.ChannelContext;
 import com.journey.airlinejourney.domain.journeyevent.FlightContext;
 import com.journey.airlinejourney.domain.journeyevent.JourneyEventType;
 import com.journey.airlinejourney.domain.journeyevent.ProductContext;
+import com.journey.airlinejourney.domain.journeystate.BasketStatus;
+import com.journey.airlinejourney.domain.journeystate.BookingStatus;
+import com.journey.airlinejourney.domain.journeystate.PaymentStatus;
 
 public class PassengerJourneyState {
 

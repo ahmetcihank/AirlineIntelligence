@@ -4,21 +4,17 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.journey.airlinejourney.application.JourneyEventProcessingResult;
+import com.journey.airlinejourney.application.JourneyEventProcessingStatus;
+import com.journey.airlinejourney.application.PassengerJourneyState;
 import com.journey.airlinejourney.domain.action.SuggestedAction;
-import com.journey.airlinejourney.domain.flightinsight.FlightRetailImpactType;
-import com.journey.airlinejourney.domain.flightinsight.FlightRetailInsight;
-import com.journey.airlinejourney.domain.flightinsight.FlightRetailInsightSeverity;
-import com.journey.airlinejourney.domain.flightinsight.FlightRetailInsightType;
 import com.journey.airlinejourney.domain.insight.BusinessImpactType;
 import com.journey.airlinejourney.domain.insight.InsightSeverity;
 import com.journey.airlinejourney.domain.insight.JourneyInsight;
 import com.journey.airlinejourney.domain.insight.JourneyInsightType;
-import com.journey.airlinejourney.application.JourneyEventProcessingResult;
-import com.journey.airlinejourney.application.JourneyEventProcessingStatus;
 import com.journey.airlinejourney.domain.journeyevent.ChannelContext;
 import com.journey.airlinejourney.domain.journeyevent.FlightContext;
 import com.journey.airlinejourney.domain.journeyevent.JourneyEventType;
-import com.journey.airlinejourney.domain.journeystate.PassengerJourneyState;
 import com.journey.airlinejourney.domain.signal.JourneySignal;
 
 public record JourneyEventProcessingResponse(
@@ -26,7 +22,6 @@ public record JourneyEventProcessingResponse(
 		StateResponse state,
 		List<SignalResponse> signals,
 		List<InsightResponse> insights,
-		List<FlightRetailInsightResponse> flightRetailInsights,
 		List<SuggestedActionResponse> suggestedActions
 ) {
 
@@ -34,13 +29,12 @@ public record JourneyEventProcessingResponse(
 		return new JourneyEventProcessingResponse(result.status().name(), StateResponse.from(result.state()),
 				result.signals().stream().map(SignalResponse::from).toList(),
 				result.insights().stream().map(InsightResponse::from).toList(),
-				result.flightRetailInsights().stream().map(FlightRetailInsightResponse::from).toList(),
 				result.suggestedActions().stream().map(SuggestedActionResponse::from).toList());
 	}
 
 	public static JourneyEventProcessingResponse failedValidation() {
 		return new JourneyEventProcessingResponse(JourneyEventProcessingStatus.FAILED_VALIDATION.name(), null,
-				List.of(), List.of(), List.of(), List.of());
+				List.of(), List.of(), List.of());
 	}
 
 	public record StateResponse(
@@ -110,28 +104,6 @@ public record JourneyEventProcessingResponse(
 			return new InsightResponse(insight.insightId(), insight.passengerId(), insight.journeyId(),
 					insight.type(), insight.businessImpact(), insight.severity(), insight.sourceSignalId(),
 					insight.detectedAt(), insight.explanation());
-		}
-	}
-
-	public record FlightRetailInsightResponse(
-			String insightId,
-			String flightKey,
-			String flightNumber,
-			String origin,
-			String destination,
-			LocalDate departureDate,
-			FlightRetailInsightType type,
-			FlightRetailImpactType impact,
-			FlightRetailInsightSeverity severity,
-			int affectedJourneyCount,
-			Instant detectedAt,
-			String explanation
-	) {
-		static FlightRetailInsightResponse from(FlightRetailInsight insight) {
-			return new FlightRetailInsightResponse(insight.getInsightId(), insight.getFlightKey(),
-					insight.getFlightNumber(), insight.getOrigin(), insight.getDestination(),
-					insight.getDepartureDate(), insight.getType(), insight.getImpact(), insight.getSeverity(),
-					insight.getAffectedJourneyCount(), insight.getDetectedAt(), insight.getExplanation());
 		}
 	}
 

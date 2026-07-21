@@ -12,16 +12,13 @@ public class FlightRetailInsight {
 	private final String destination;
 	private final LocalDate departureDate;
 	private final FlightRetailInsightType type;
-	private final FlightRetailImpactType impact;
-	private final FlightRetailInsightSeverity severity;
 	private final int affectedJourneyCount;
 	private final Instant detectedAt;
 	private final String explanation;
 
 	public FlightRetailInsight(String insightId, String flightKey, String flightNumber, String origin,
 			String destination, LocalDate departureDate, FlightRetailInsightType type,
-			FlightRetailImpactType impact, FlightRetailInsightSeverity severity, int affectedJourneyCount,
-			Instant detectedAt, String explanation) {
+			int affectedJourneyCount, Instant detectedAt, String explanation) {
 		if (insightId == null || insightId.isBlank()) {
 			throw new IllegalArgumentException("insightId cannot be null or blank");
 		}
@@ -36,12 +33,6 @@ public class FlightRetailInsight {
 		}
 		if (type == null) {
 			throw new IllegalArgumentException("type cannot be null");
-		}
-		if (impact == null) {
-			throw new IllegalArgumentException("impact cannot be null");
-		}
-		if (severity == null) {
-			throw new IllegalArgumentException("severity cannot be null");
 		}
 		if (affectedJourneyCount < 1) {
 			throw new IllegalArgumentException("affectedJourneyCount must be positive");
@@ -59,8 +50,6 @@ public class FlightRetailInsight {
 		this.destination = destination;
 		this.departureDate = departureDate;
 		this.type = type;
-		this.impact = impact;
-		this.severity = severity;
 		this.affectedJourneyCount = affectedJourneyCount;
 		this.detectedAt = detectedAt;
 		this.explanation = explanation;
@@ -92,14 +81,6 @@ public class FlightRetailInsight {
 
 	public FlightRetailInsightType getType() {
 		return type;
-	}
-
-	public FlightRetailImpactType getImpact() {
-		return impact;
-	}
-
-	public FlightRetailInsightSeverity getSeverity() {
-		return severity;
 	}
 
 	public int getAffectedJourneyCount() {

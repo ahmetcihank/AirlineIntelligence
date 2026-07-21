@@ -19,20 +19,14 @@ import com.journey.airlinejourney.domain.insight.InsightSeverity;
 import com.journey.airlinejourney.domain.insight.JourneyInsight;
 import com.journey.airlinejourney.domain.insight.JourneyInsightDerivationService;
 import com.journey.airlinejourney.domain.insight.JourneyInsightType;
-import com.journey.airlinejourney.domain.flightinsight.FlightRetailInsight;
-import com.journey.airlinejourney.domain.flightinsight.FlightRetailInsightAggregationService;
-import com.journey.airlinejourney.domain.flightinsight.FlightRetailInsightSeverity;
-import com.journey.airlinejourney.domain.flightinsight.FlightRetailInsightType;
-import com.journey.airlinejourney.domain.flightinsight.FlightRetailImpactType;
-import com.journey.airlinejourney.infrastructure.persistence.InMemoryJourneyRepository;
 import com.journey.airlinejourney.domain.journey.JourneyStage;
 import com.journey.airlinejourney.domain.journeyevent.FlightContext;
 import com.journey.airlinejourney.infrastructure.persistence.InMemoryJourneyEventHistoryRepository;
-import com.journey.airlinejourney.infrastructure.persistence.InMemoryFlightRetailInsightRepository;
 import com.journey.airlinejourney.infrastructure.persistence.InMemoryJourneyInsightRepository;
-import com.journey.airlinejourney.infrastructure.persistence.InMemoryProcessedJourneyEventRepository;
-import com.journey.airlinejourney.infrastructure.persistence.InMemoryPassengerJourneyStateRepository;
+import com.journey.airlinejourney.infrastructure.persistence.InMemoryJourneyRepository;
 import com.journey.airlinejourney.infrastructure.persistence.InMemoryJourneySignalRepository;
+import com.journey.airlinejourney.infrastructure.persistence.InMemoryPassengerJourneyStateRepository;
+import com.journey.airlinejourney.infrastructure.persistence.InMemoryProcessedJourneyEventRepository;
 import com.journey.airlinejourney.domain.journeyevent.CheckoutAbandoned;
 import com.journey.airlinejourney.domain.journeyevent.JourneyEvent;
 import com.journey.airlinejourney.domain.journeyevent.JourneyEventType;
@@ -49,9 +43,15 @@ class JourneyEventProcessingServiceTest {
 	private InMemoryProcessedJourneyEventRepository processedEventRepository;
 	private InMemoryJourneySignalRepository signalRepository;
 	private InMemoryJourneyInsightRepository journeyInsightRepository;
-	private InMemoryFlightRetailInsightRepository flightRetailInsightRepository;
 	private InMemorySuggestedActionRepository actionRepository;
+	private FakeEventPublisher eventPublisher;
 	private JourneyEventProcessingService processingService;
+
+	static class FakeEventPublisher implements org.springframework.context.ApplicationEventPublisher {
+		final java.util.List<Object> events = new java.util.ArrayList<>();
+		@Override public void publishEvent(org.springframework.context.ApplicationEvent event) { events.add(event); }
+		@Override public void publishEvent(Object event) { events.add(event); }
+	}
 
 	@BeforeEach
 	void setUp() {
@@ -59,19 +59,19 @@ class JourneyEventProcessingServiceTest {
 		processedEventRepository = new InMemoryProcessedJourneyEventRepository();
 		signalRepository = new InMemoryJourneySignalRepository();
 		journeyInsightRepository = new InMemoryJourneyInsightRepository();
-		flightRetailInsightRepository = new InMemoryFlightRetailInsightRepository();
 		actionRepository = new InMemorySuggestedActionRepository();
+		eventPublisher = new FakeEventPublisher();
 		processingService = new JourneyEventProcessingService(
 				historyRepository,
 				processedEventRepository,
 				new InMemoryJourneyRepository(),
 				new PassengerJourneyStateProjectionService(new InMemoryPassengerJourneyStateRepository()),
-				new JourneySignalDerivationService(signalRepository),
+				new JourneySignalDerivationService(),
+				signalRepository,
 				new JourneyInsightDerivationService(),
 				journeyInsightRepository,
-				new FlightRetailInsightAggregationService(),
-				flightRetailInsightRepository,
-				new SuggestedActionDerivationService(actionRepository));
+				new SuggestedActionDerivationService(actionRepository),
+				eventPublisher);
 	}
 
 	@Test
@@ -89,7 +89,6 @@ class JourneyEventProcessingServiceTest {
 		assertEquals(PaymentStatus.FAILED, result.state().getPaymentStatus());
 		assertEquals(1, result.signals().size());
 		assertEquals(1, result.insights().size());
-		assertEquals(List.of(), result.flightRetailInsights());
 		assertEquals(1, result.suggestedActions().size());
 
 		JourneySignal signal = result.signals().getFirst();
@@ -161,7 +160,6 @@ class JourneyEventProcessingServiceTest {
 		assertEquals(JourneyEventProcessingStatus.SKIPPED_DUPLICATE, duplicateResult.status());
 		assertEquals(List.of(), duplicateResult.signals());
 		assertEquals(List.of(), duplicateResult.insights());
-		assertEquals(List.of(), duplicateResult.flightRetailInsights());
 		assertEquals(List.of(), duplicateResult.suggestedActions());
 	}
 
@@ -211,42 +209,33 @@ class JourneyEventProcessingServiceTest {
 	}
 
 	@Test
-	void shouldReturnFlightRetailInsightWhenThirdPaymentFailedOnSameFlightIsProcessed() {
+	void shouldPublishJourneyInsightsGeneratedEventWhenNewInsightsAreDerived() {
 		FlightContext flightContext = flightContext();
 		processingService.process(paymentFailed("journey-001", "pax-001", "evt_001", flightContext,
 				Instant.parse("2026-07-05T10:00:00Z")));
-		processingService.process(paymentFailed("journey-002", "pax-002", "evt_002", flightContext,
-				Instant.parse("2026-07-05T10:01:00Z")));
 
-		JourneyEventProcessingResult result = processingService.process(paymentFailed("journey-003", "pax-003",
-				"evt_003", flightContext, Instant.parse("2026-07-05T10:02:00Z")));
-
-		assertEquals(1, result.flightRetailInsights().size());
-		FlightRetailInsight insight = result.flightRetailInsights().getFirst();
-		assertEquals(FlightRetailInsightType.HIGH_PAYMENT_FRICTION_ON_FLIGHT, insight.getType());
-		assertEquals("EZY1234::2026-08-01", insight.getFlightKey());
-		assertEquals("EZY1234", insight.getFlightNumber());
-		assertEquals("LGW", insight.getOrigin());
-		assertEquals("AMS", insight.getDestination());
-		assertEquals(LocalDate.parse("2026-08-01"), insight.getDepartureDate());
-		assertEquals(FlightRetailImpactType.CONVERSION_RISK, insight.getImpact());
-		assertEquals(FlightRetailInsightSeverity.HIGH, insight.getSeverity());
-		assertEquals(3, insight.getAffectedJourneyCount());
-		assertEquals(1, flightRetailInsightRepository.findByFlightKey("EZY1234::2026-08-01").size());
-		assertEquals(1, result.suggestedActions().size());
+		assertEquals(1, eventPublisher.events.size());
+		com.journey.airlinejourney.domain.journey.JourneyInsightsGeneratedEvent event =
+				(com.journey.airlinejourney.domain.journey.JourneyInsightsGeneratedEvent) eventPublisher.events.getFirst();
+		
+		assertEquals("journey-001", event.journeyId());
+		assertEquals(flightContext, event.flightContext());
+		assertEquals(1, event.newInsights().size());
+		assertEquals(JourneyInsightType.PAYMENT_FRICTION, event.newInsights().getFirst().type());
 	}
 
 	@Test
-	void duplicateEventDoesNotCreateDuplicateJourneyInsightOrFlightRetailInsight() {
+	void duplicateEventDoesNotPublishInsightsAgain() {
 		FlightContext flightContext = flightContext();
 		JourneyEvent event = paymentFailed("journey-001", "pax-001", "evt_001", flightContext,
 				Instant.parse("2026-07-05T10:00:00Z"));
 		processingService.process(event);
+		
+		int previousEventCount = eventPublisher.events.size();
 
 		processingService.process(event);
 
-		assertEquals(1, journeyInsightRepository.findByFlightKey("EZY1234::2026-08-01").size());
-		assertEquals(List.of(), flightRetailInsightRepository.findByFlightKey("EZY1234::2026-08-01"));
+		assertEquals(previousEventCount, eventPublisher.events.size());
 	}
 
 	@Test

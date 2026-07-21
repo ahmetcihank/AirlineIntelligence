@@ -34,4 +34,16 @@ public class InMemoryJourneyInsightRepository implements JourneyInsightRepositor
 		}
 		return insightsByFlightKey.getOrDefault(flightKey, List.of());
 	}
+
+	@Override
+	public long countByFlightKeyAndType(String flightKey, com.journey.airlinejourney.domain.insight.JourneyInsightType type) {
+		if (flightKey == null || flightKey.isBlank() || type == null) {
+			return 0;
+		}
+		return insightsByFlightKey.getOrDefault(flightKey, List.of()).stream()
+				.filter(insight -> insight.type() == type)
+				.map(JourneyInsight::journeyId)
+				.distinct()
+				.count();
+	}
 }

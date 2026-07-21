@@ -5,8 +5,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
-import com.journey.airlinejourney.domain.journeystate.PassengerJourneyState;
-import com.journey.airlinejourney.domain.journeystate.PassengerJourneyStateRepository;
+import com.journey.airlinejourney.application.PassengerJourneyState;
+import com.journey.airlinejourney.application.PassengerJourneyStateRepository;
 
 public class InMemoryPassengerJourneyStateRepository implements PassengerJourneyStateRepository {
 

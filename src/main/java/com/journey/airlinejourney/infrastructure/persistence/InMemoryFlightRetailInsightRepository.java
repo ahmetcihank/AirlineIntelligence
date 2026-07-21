@@ -17,7 +17,12 @@ public class InMemoryFlightRetailInsightRepository implements FlightRetailInsigh
 		if (insight == null) {
 			throw new IllegalArgumentException("insight cannot be null");
 		}
-		store.computeIfAbsent(insight.getFlightKey(), key -> new ArrayList<>()).add(insight);
+		store.compute(insight.getFlightKey(), (key, existingList) -> {
+			List<FlightRetailInsight> newList = existingList == null ? new ArrayList<>() : new ArrayList<>(existingList);
+			newList.removeIf(i -> i.getInsightId().equals(insight.getInsightId()));
+			newList.add(insight);
+			return newList;
+		});
 	}
 
 	@Override

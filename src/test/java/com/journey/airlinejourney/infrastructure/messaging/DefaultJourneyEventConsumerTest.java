@@ -24,7 +24,7 @@ import com.journey.airlinejourney.application.JourneyEventProcessingStatus;
 import com.journey.airlinejourney.domain.journeyevent.JourneyEventType;
 import com.journey.airlinejourney.domain.journeystate.BasketStatus;
 import com.journey.airlinejourney.domain.journeystate.BookingStatus;
-import com.journey.airlinejourney.domain.journeystate.PassengerJourneyState;
+import com.journey.airlinejourney.application.PassengerJourneyState;
 import com.journey.airlinejourney.domain.journeystate.PaymentStatus;
 
 class DefaultJourneyEventConsumerTest {

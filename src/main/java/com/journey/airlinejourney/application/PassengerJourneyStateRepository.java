@@ -1,4 +1,4 @@
-package com.journey.airlinejourney.domain.journeystate;
+package com.journey.airlinejourney.application;
 
 import java.util.Optional;
 

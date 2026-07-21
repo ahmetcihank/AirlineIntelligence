@@ -16,41 +16,36 @@ import com.journey.airlinejourney.domain.journeyevent.JourneyEvent;
 import com.journey.airlinejourney.domain.journeyevent.JourneyEventType;
 import com.journey.airlinejourney.domain.journeyevent.PaymentFailed;
 import com.journey.airlinejourney.domain.journeyevent.ProductRemovedFromBasket;
-import com.journey.airlinejourney.domain.journeystate.PassengerJourneyState;
-import com.journey.airlinejourney.infrastructure.persistence.InMemoryJourneySignalRepository;
 
 class JourneySignalDerivationServiceTest {
 
-	private InMemoryJourneySignalRepository signalRepository;
 	private JourneySignalDerivationService derivationService;
 
 	@BeforeEach
 	void setUp() {
-		signalRepository = new InMemoryJourneySignalRepository();
-		derivationService = new JourneySignalDerivationService(signalRepository);
+		derivationService = new JourneySignalDerivationService();
 	}
 
 	@Test
 	void shouldDerivePaymentFrictionSignalWhenPaymentFails() {
 		PaymentFailed event = new PaymentFailed("J1", "P1", "CARD_DECLINED",
 				Instant.parse("2026-07-05T10:00:00Z"));
-		PassengerJourneyState state = projectState(event);
+		Journey journey = buildJourney(event);
 
-		List<JourneySignal> signals = derivationService.derive(state, event);
+		List<JourneySignal> signals = derivationService.derive(journey, event);
 
 		assertEquals(1, signals.size());
 		assertSignal(signals.getFirst(), JourneySignalType.PAYMENT_FRICTION_DETECTED, "P1", "J1",
 				JourneyEventType.PAYMENT_FAILED, "Payment failed during checkout");
-		assertEquals(signals, signalRepository.findByJourneyId("J1"));
 	}
 
 	@Test
 	void shouldDeriveBasketAbandonmentSignalWhenCheckoutIsAbandoned() {
 		CheckoutAbandoned event = new CheckoutAbandoned("J1", "P1", "Passenger left checkout",
 				Instant.parse("2026-07-05T10:05:00Z"));
-		PassengerJourneyState state = projectState(event);
+		Journey journey = buildJourney(event);
 
-		List<JourneySignal> signals = derivationService.derive(state, event);
+		List<JourneySignal> signals = derivationService.derive(journey, event);
 
 		assertEquals(1, signals.size());
 		assertSignal(signals.getFirst(), JourneySignalType.BASKET_ABANDONMENT_DETECTED, "P1", "J1",
@@ -66,9 +61,8 @@ class JourneySignalDerivationServiceTest {
 		CheckoutAbandoned checkoutAbandoned = new CheckoutAbandoned("J1", "P1", "Passenger left checkout",
 				Instant.parse("2026-07-05T10:05:00Z"));
 		journey.apply(checkoutAbandoned);
-		PassengerJourneyState state = PassengerJourneyState.fromJourney(journey);
 
-		List<JourneySignal> signals = derivationService.derive(state, checkoutAbandoned);
+		List<JourneySignal> signals = derivationService.derive(journey, checkoutAbandoned);
 
 		assertEquals(2, signals.size());
 		assertTrue(signals.stream().anyMatch(signal ->
@@ -90,9 +84,8 @@ class JourneySignalDerivationServiceTest {
 		CheckoutAbandoned checkoutAbandoned = new CheckoutAbandoned("J1", "P1", "Passenger left checkout",
 				Instant.parse("2026-07-05T10:05:00Z"));
 		journey.apply(checkoutAbandoned);
-		PassengerJourneyState state = PassengerJourneyState.fromJourney(journey);
 
-		List<JourneySignal> signals = derivationService.derive(state, checkoutAbandoned,
+		List<JourneySignal> signals = derivationService.derive(journey, checkoutAbandoned,
 				List.of(productRemoved, checkoutAbandoned));
 
 		assertTrue(signals.stream().anyMatch(signal ->
@@ -106,9 +99,9 @@ class JourneySignalDerivationServiceTest {
 	void shouldNotDerivePriceSensitivityIncreasedWhenOnlyProductRemovedFromBasketHappens() {
 		ProductRemovedFromBasket event = new ProductRemovedFromBasket("J1", "P1", null,
 				Instant.parse("2026-07-05T10:03:00Z"));
-		PassengerJourneyState state = projectState(event);
+		Journey journey = buildJourney(event);
 
-		List<JourneySignal> signals = derivationService.derive(state, event, List.of(event));
+		List<JourneySignal> signals = derivationService.derive(journey, event, List.of(event));
 
 		assertTrue(signals.stream()
 				.noneMatch(signal -> signal.signalType() == JourneySignalType.PRICE_SENSITIVITY_INCREASED));
@@ -118,9 +111,9 @@ class JourneySignalDerivationServiceTest {
 	void shouldNotDerivePriceSensitivityIncreasedWhenCheckoutAbandonedWithoutProductRemovedFromBasket() {
 		CheckoutAbandoned event = new CheckoutAbandoned("J1", "P1", "Passenger left checkout",
 				Instant.parse("2026-07-05T10:05:00Z"));
-		PassengerJourneyState state = projectState(event);
+		Journey journey = buildJourney(event);
 
-		List<JourneySignal> signals = derivationService.derive(state, event, List.of(event));
+		List<JourneySignal> signals = derivationService.derive(journey, event, List.of(event));
 
 		assertTrue(signals.stream()
 				.noneMatch(signal -> signal.signalType() == JourneySignalType.PRICE_SENSITIVITY_INCREASED));
@@ -130,20 +123,17 @@ class JourneySignalDerivationServiceTest {
 	void shouldNotDeriveSignalForNonSignalEvent() {
 		JourneyEvent event = new FlightSearched("J1", "P1", "IST", "LHR",
 				null, Instant.parse("2026-07-05T09:00:00Z"));
-		PassengerJourneyState state = projectState(event);
+		Journey journey = buildJourney(event);
 
-		List<JourneySignal> signals = derivationService.derive(state, event);
+		List<JourneySignal> signals = derivationService.derive(journey, event);
 
 		assertTrue(signals.isEmpty());
 	}
 
-	/**
-	 * Helper: creates a Journey, applies the event, and returns the projected state.
-	 */
-	private PassengerJourneyState projectState(JourneyEvent event) {
+	private Journey buildJourney(JourneyEvent event) {
 		Journey journey = Journey.createPending("J1", "P1", Instant.parse("2026-07-05T08:00:00Z"));
 		journey.apply(event);
-		return PassengerJourneyState.fromJourney(journey);
+		return journey;
 	}
 
 	private void assertSignal(JourneySignal signal, JourneySignalType signalType, String passengerId,

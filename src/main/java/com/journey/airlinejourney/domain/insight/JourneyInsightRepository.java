@@ -7,4 +7,6 @@ public interface JourneyInsightRepository {
 	void save(JourneyInsight insight);
 
 	List<JourneyInsight> findByFlightKey(String flightKey);
+
+	long countByFlightKeyAndType(String flightKey, JourneyInsightType type);
 }

@@ -4,18 +4,18 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.journey.airlinejourney.domain.journey.Journey;
 import com.journey.airlinejourney.domain.journeyevent.FlightContext;
 import com.journey.airlinejourney.domain.journeyevent.JourneyEvent;
-import com.journey.airlinejourney.domain.journeystate.PassengerJourneyState;
 import com.journey.airlinejourney.domain.signal.JourneySignal;
 import com.journey.airlinejourney.domain.signal.JourneySignalType;
 
 public class JourneyInsightDerivationService {
 
-	public List<JourneyInsight> derive(PassengerJourneyState state, List<JourneySignal> signals,
+	public List<JourneyInsight> derive(Journey journey, List<JourneySignal> signals,
 			List<JourneyEvent> recentEvents) {
-		if (state == null) {
-			throw new IllegalArgumentException("state cannot be null");
+		if (journey == null) {
+			throw new IllegalArgumentException("journey cannot be null");
 		}
 		if (signals == null) {
 			throw new IllegalArgumentException("signals cannot be null");
@@ -25,18 +25,18 @@ public class JourneyInsightDerivationService {
 		}
 
 		return signals.stream()
-				.map(signal -> derivePaymentFrictionInsight(state, signal))
+				.map(signal -> derivePaymentFrictionInsight(journey, signal))
 				.flatMap(Optional::stream)
 				.toList();
 	}
 
-	private Optional<JourneyInsight> derivePaymentFrictionInsight(PassengerJourneyState state, JourneySignal signal) {
+	private Optional<JourneyInsight> derivePaymentFrictionInsight(Journey journey, JourneySignal signal) {
 		if (signal.signalType() != JourneySignalType.PAYMENT_FRICTION_DETECTED) {
 			return Optional.empty();
 		}
-		FlightContext flightContext = state.getFlightContext().orElse(null);
-		return Optional.of(new JourneyInsight(UUID.randomUUID().toString(), state.getPassengerId(),
-				state.getJourneyId(), JourneyInsightType.PAYMENT_FRICTION, BusinessImpactType.CONVERSION_RISK,
+		FlightContext flightContext = journey.getFlightContext().orElse(null);
+		return Optional.of(new JourneyInsight(UUID.randomUUID().toString(), journey.getPassengerId(),
+				journey.getJourneyId(), JourneyInsightType.PAYMENT_FRICTION, BusinessImpactType.CONVERSION_RISK,
 				InsightSeverity.HIGH, signal.signalId(), signal.detectedAt(),
 				"Passenger reached payment but failed before booking creation. This journey is at risk of abandonment.",
 				flightContext != null ? flightContext.flightKey() : null,

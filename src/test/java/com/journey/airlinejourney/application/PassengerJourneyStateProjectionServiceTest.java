@@ -26,9 +26,10 @@ import com.journey.airlinejourney.domain.journeyevent.ProductAddedToBasket;
 import com.journey.airlinejourney.domain.journeyevent.ProductContext;
 import com.journey.airlinejourney.domain.journeyevent.ProductRemovedFromBasket;
 import com.journey.airlinejourney.domain.journeyevent.ProductType;
+import com.journey.airlinejourney.application.PassengerJourneyState;
+import com.journey.airlinejourney.application.PassengerJourneyStateProjectionService;
 import com.journey.airlinejourney.domain.journeystate.BasketStatus;
 import com.journey.airlinejourney.domain.journeystate.BookingStatus;
-import com.journey.airlinejourney.domain.journeystate.PassengerJourneyState;
 import com.journey.airlinejourney.domain.journeystate.PaymentStatus;
 import com.journey.airlinejourney.infrastructure.persistence.InMemoryPassengerJourneyStateRepository;
 

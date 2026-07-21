@@ -57,7 +57,7 @@ public class JourneyEventProcessingService {
 		this.eventPublisher = eventPublisher;
 	}
 
-	@Transactional
+	//@Transactional
 	public JourneyEventProcessingResult process(JourneyEvent event) {
 		validateEvent(event);
 		if (processedEventRepository.existsByEventId(event.getEventId())) {

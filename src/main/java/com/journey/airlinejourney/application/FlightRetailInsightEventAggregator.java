@@ -3,6 +3,7 @@ package com.journey.airlinejourney.application;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
@@ -34,7 +35,8 @@ public class FlightRetailInsightEventAggregator {
 	}
 
 	@Async
-	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	//@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	@EventListener
 	public void on(JourneyInsightsGeneratedEvent event) {
 		if (event.newInsights().isEmpty()) {
 			return;

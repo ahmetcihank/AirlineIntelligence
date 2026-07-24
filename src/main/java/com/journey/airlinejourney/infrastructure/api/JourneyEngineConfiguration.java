@@ -21,21 +21,29 @@ import com.journey.airlinejourney.domain.journeyevent.ProcessedJourneyEventRepos
 import com.journey.airlinejourney.domain.signal.JourneySignalDerivationService;
 import com.journey.airlinejourney.domain.signal.JourneySignalRepository;
 import com.journey.airlinejourney.infrastructure.messaging.DefaultJourneyEventConsumer;
-import com.journey.airlinejourney.infrastructure.persistence.InMemoryFlightRetailInsightRepository;
-import com.journey.airlinejourney.infrastructure.persistence.InMemoryJourneyEventHistoryRepository;
-import com.journey.airlinejourney.infrastructure.persistence.InMemoryJourneyInsightRepository;
-import com.journey.airlinejourney.infrastructure.persistence.InMemoryJourneyRepository;
-import com.journey.airlinejourney.infrastructure.persistence.InMemoryJourneySignalRepository;
 import com.journey.airlinejourney.infrastructure.persistence.InMemoryPassengerJourneyStateRepository;
-import com.journey.airlinejourney.infrastructure.persistence.InMemoryProcessedJourneyEventRepository;
-import com.journey.airlinejourney.infrastructure.persistence.InMemorySuggestedActionRepository;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.FlightRetailInsightJpaRepository;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.JourneyEventJpaRepository;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.JourneyEventJsonMapper;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.JourneyInsightJpaRepository;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.JourneyJpaRepository;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.JourneySignalJpaRepository;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.JpaFlightRetailInsightRepository;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.JpaJourneyEventHistoryRepository;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.JpaJourneyInsightRepository;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.JpaJourneyRepository;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.JpaJourneySignalRepository;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.JpaProcessedJourneyEventRepository;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.JpaSuggestedActionRepository;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.ProcessedJourneyEventJpaRepository;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.SuggestedActionJpaRepository;
 
 @Configuration
 class JourneyEngineConfiguration {
 
 	@Bean
-	JourneyRepository journeyRepository() {
-		return new InMemoryJourneyRepository();
+	JourneyRepository journeyRepository(JourneyJpaRepository jpaRepository) {
+		return new JpaJourneyRepository(jpaRepository);
 	}
 
 	@Bean
@@ -55,13 +63,15 @@ class JourneyEngineConfiguration {
 	}
 
 	@Bean
-	JourneyEventHistoryRepository journeyEventHistoryRepository() {
-		return new InMemoryJourneyEventHistoryRepository();
+	JourneyEventHistoryRepository journeyEventHistoryRepository(JourneyEventJpaRepository jpaRepository,
+			JourneyEventJsonMapper jsonMapper) {
+		return new JpaJourneyEventHistoryRepository(jpaRepository, jsonMapper);
 	}
 
 	@Bean
-	ProcessedJourneyEventRepository processedJourneyEventRepository() {
-		return new InMemoryProcessedJourneyEventRepository();
+	ProcessedJourneyEventRepository processedJourneyEventRepository(ProcessedJourneyEventJpaRepository jpaRepository,
+			Clock clock) {
+		return new JpaProcessedJourneyEventRepository(jpaRepository, clock);
 	}
 
 	@Bean
@@ -81,8 +91,8 @@ class JourneyEngineConfiguration {
 	}
 
 	@Bean
-	JourneySignalRepository journeySignalRepository() {
-		return new InMemoryJourneySignalRepository();
+	JourneySignalRepository journeySignalRepository(JourneySignalJpaRepository jpaRepository) {
+		return new JpaJourneySignalRepository(jpaRepository);
 	}
 
 	@Bean
@@ -91,13 +101,13 @@ class JourneyEngineConfiguration {
 	}
 
 	@Bean
-	JourneyInsightRepository journeyInsightRepository() {
-		return new InMemoryJourneyInsightRepository();
+	JourneyInsightRepository journeyInsightRepository(JourneyInsightJpaRepository jpaRepository) {
+		return new JpaJourneyInsightRepository(jpaRepository);
 	}
 
 	@Bean
-	FlightRetailInsightRepository flightRetailInsightRepository() {
-		return new InMemoryFlightRetailInsightRepository();
+	FlightRetailInsightRepository flightRetailInsightRepository(FlightRetailInsightJpaRepository jpaRepository) {
+		return new JpaFlightRetailInsightRepository(jpaRepository);
 	}
 
 	@Bean
@@ -116,8 +126,8 @@ class JourneyEngineConfiguration {
 	}
 
 	@Bean
-	SuggestedActionRepository suggestedActionRepository() {
-		return new InMemorySuggestedActionRepository();
+	SuggestedActionRepository suggestedActionRepository(SuggestedActionJpaRepository jpaRepository) {
+		return new JpaSuggestedActionRepository(jpaRepository);
 	}
 
 	@Bean

@@ -1,0 +1,90 @@
+package com.journey.airlinejourney.infrastructure.persistence.jpa;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Optional;
+
+import com.journey.airlinejourney.domain.journey.Journey;
+import com.journey.airlinejourney.domain.journey.JourneyRepository;
+import com.journey.airlinejourney.domain.journey.JourneyStage;
+import com.journey.airlinejourney.domain.journeyevent.ChannelContext;
+import com.journey.airlinejourney.domain.journeyevent.FlightContext;
+import com.journey.airlinejourney.domain.journeyevent.FlightSearched;
+import com.journey.airlinejourney.domain.journeyevent.JourneyEventType;
+import com.journey.airlinejourney.domain.journeyevent.ProductAddedToBasket;
+import com.journey.airlinejourney.domain.journeyevent.ProductContext;
+import com.journey.airlinejourney.domain.journeyevent.ProductType;
+import com.journey.airlinejourney.domain.journeyevent.SalesChannel;
+import com.journey.airlinejourney.domain.journeystate.BasketStatus;
+import com.journey.airlinejourney.domain.journeystate.BookingStatus;
+import com.journey.airlinejourney.domain.journeystate.PaymentStatus;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+class JourneyRepositoryIT extends AbstractPostgresIntegrationTest {
+
+	@Autowired
+	private JourneyRepository journeyRepository;
+
+	private static final Instant STARTED = Instant.parse("2026-07-20T09:00:00Z");
+	private static final Instant UPDATED = Instant.parse("2026-07-20T09:05:00Z");
+	private static final LocalDate DEPARTURE = LocalDate.of(2026, 8, 1);
+
+	@Test
+	void savesAndRehydratesFullAggregate() {
+		Journey journey = Journey.startFromSearch(
+				new FlightSearched("J-REH-1", "P1", "SAW", "AMS", DEPARTURE, STARTED));
+		ProductContext product = new ProductContext("PR1", ProductType.SEAT, "12A", new BigDecimal("25.00"), "EUR");
+		FlightContext flight = new FlightContext("PC1234", "SAW", "AMS", DEPARTURE);
+		journey.apply(new ProductAddedToBasket("J-REH-1", "P1", product, flight,
+				new ChannelContext(SalesChannel.WEB), UPDATED, "evt-1", 1));
+
+		journeyRepository.save(journey);
+
+		Journey reloaded = journeyRepository.findByJourneyId("J-REH-1").orElseThrow();
+		assertEquals("P1", reloaded.getPassengerId());
+		assertEquals(JourneyStage.BUILDING_BASKET, reloaded.getCurrentStage());
+		assertEquals(BasketStatus.HAS_ITEMS, reloaded.getBasketStatus());
+		assertEquals(PaymentStatus.NOT_STARTED, reloaded.getPaymentStatus());
+		assertEquals(BookingStatus.NOT_BOOKED, reloaded.getBookingStatus());
+		assertEquals(STARTED, reloaded.getStartedAt());
+		assertEquals(UPDATED, reloaded.getUpdatedAt());
+		assertEquals(JourneyEventType.PRODUCT_ADDED_TO_BASKET, reloaded.getLastEventType());
+		assertEquals(UPDATED, reloaded.getLastEventTime());
+
+		FlightContext reloadedFlight = reloaded.getFlightContext().orElseThrow();
+		assertEquals("PC1234", reloadedFlight.flightNumber());
+		assertEquals("SAW", reloadedFlight.origin());
+		assertEquals("AMS", reloadedFlight.destination());
+		assertEquals(DEPARTURE, reloadedFlight.departureDate());
+
+		assertEquals(SalesChannel.WEB, reloaded.getChannelContext().orElseThrow().salesChannel());
+
+		ProductContext reloadedProduct = reloaded.getLastProductContext().orElseThrow();
+		assertEquals("PR1", reloadedProduct.productId());
+		assertEquals(ProductType.SEAT, reloadedProduct.productType());
+		assertEquals(new BigDecimal("25.00"), reloadedProduct.price());
+	}
+
+	@Test
+	void preservesAbsentContextsAsEmpty() {
+		Journey journey = Journey.start("J-REH-2", "P2", STARTED);
+
+		journeyRepository.save(journey);
+
+		Journey reloaded = journeyRepository.findByJourneyId("J-REH-2").orElseThrow();
+		assertTrue(reloaded.getFlightContext().isEmpty());
+		assertTrue(reloaded.getChannelContext().isEmpty());
+		assertTrue(reloaded.getLastProductContext().isEmpty());
+	}
+
+	@Test
+	void returnsEmptyForUnknownJourney() {
+		assertEquals(Optional.empty(), journeyRepository.findByJourneyId("does-not-exist"));
+	}
+}

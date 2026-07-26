@@ -5,8 +5,6 @@ import java.util.Optional;
 
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.journey.airlinejourney.domain.flightinsight.FlightRetailInsight;
 import com.journey.airlinejourney.domain.flightinsight.FlightRetailInsightDerivationService;
@@ -35,8 +33,11 @@ public class FlightRetailInsightEventAggregator {
 		this.derivationService = derivationService;
 	}
 
+	// Runs after the journey-processing transaction commits (postgres) or after the resourceless
+	// transaction the in-memory profile provides commits — both drive AFTER_COMMIT synchronization,
+	// so a single profile-agnostic listener works for both. It executes on an async thread with no
+	// ambient transaction; the repository calls it makes are each individually transactional.
 	@Async
-	@Transactional(propagation = Propagation.REQUIRES_NEW)
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	public void on(JourneyInsightsGeneratedEvent event) {
 		if (event.newInsights().isEmpty()) {

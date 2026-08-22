@@ -14,7 +14,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
  * <p>Requires a running Docker daemon.
  */
 @SpringBootTest
-abstract class AbstractPostgresIntegrationTest {
+public abstract class AbstractPostgresIntegrationTest {
 
 	static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
 

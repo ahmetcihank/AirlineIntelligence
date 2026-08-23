@@ -1,6 +1,7 @@
 package com.journey.airlinejourney.infrastructure.persistence;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -28,5 +29,25 @@ public class InMemoryFlightRetailInsightRepository implements FlightRetailInsigh
 	@Override
 	public List<FlightRetailInsight> findByFlightKey(String flightKey) {
 		return store.getOrDefault(flightKey, List.of());
+	}
+
+	@Override
+	public long countDistinctFlightKeys() {
+		return store.entrySet().stream()
+				.filter(entry -> !entry.getValue().isEmpty())
+				.count();
+	}
+
+	@Override
+	public List<FlightRetailInsight> findRecent(int limit) {
+		if (limit <= 0) {
+			return List.of();
+		}
+		return store.values().stream()
+				.flatMap(List::stream)
+				.sorted(Comparator.comparing(FlightRetailInsight::getDetectedAt).reversed()
+						.thenComparing(Comparator.comparing(FlightRetailInsight::getInsightId).reversed()))
+				.limit(limit)
+				.toList();
 	}
 }

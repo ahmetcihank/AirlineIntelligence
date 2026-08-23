@@ -6,6 +6,7 @@ import java.util.List;
 
 import com.journey.airlinejourney.domain.journeyevent.JourneyEvent;
 import com.journey.airlinejourney.domain.journeyevent.JourneyEventHistoryRepository;
+import com.journey.airlinejourney.domain.journeyevent.JourneyEventType;
 
 import org.springframework.data.domain.Limit;
 
@@ -54,6 +55,30 @@ public class JpaJourneyEventHistoryRepository implements JourneyEventHistoryRepo
 		}
 		Collections.reverse(ascending);
 		return List.copyOf(ascending);
+	}
+
+	@Override
+	public long countByEventType(JourneyEventType eventType) {
+		if (eventType == null) {
+			return 0;
+		}
+		return jpaRepository.countByEventType(eventType);
+	}
+
+	@Override
+	public List<JourneyEvent> findRecent(int limit) {
+		if (limit <= 0) {
+			return List.of();
+		}
+
+		List<JourneyEventEntity> mostRecentFirst = jpaRepository
+				.findByOrderByOccurredAtDescSeqDesc(Limit.of(limit));
+
+		List<JourneyEvent> events = new ArrayList<>(mostRecentFirst.size());
+		for (JourneyEventEntity entity : mostRecentFirst) {
+			events.add(jsonMapper.fromJson(entity.getEventType(), entity.getPayload()));
+		}
+		return List.copyOf(events);
 	}
 
 	private void validateEvent(JourneyEvent event) {

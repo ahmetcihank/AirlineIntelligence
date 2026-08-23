@@ -19,6 +19,10 @@ import com.journey.airlinejourney.domain.insight.InsightSeverity;
 import com.journey.airlinejourney.domain.insight.JourneyInsight;
 import com.journey.airlinejourney.domain.insight.JourneyInsightRepository;
 import com.journey.airlinejourney.domain.insight.JourneyInsightType;
+import com.journey.airlinejourney.domain.journey.Journey;
+import com.journey.airlinejourney.domain.journey.JourneyRepository;
+import com.journey.airlinejourney.domain.journeyevent.CheckoutAbandoned;
+import com.journey.airlinejourney.domain.journeyevent.JourneyEventHistoryRepository;
 import com.journey.airlinejourney.domain.journeyevent.JourneyEventType;
 import com.journey.airlinejourney.domain.journeyevent.ProcessedJourneyEventRepository;
 import com.journey.airlinejourney.domain.signal.JourneySignal;
@@ -31,6 +35,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 class JourneyEngineRepositoriesIT extends AbstractPostgresIntegrationTest {
 
 	@Autowired
+	private JourneyRepository journeyRepository;
+	@Autowired
 	private JourneySignalRepository signalRepository;
 	@Autowired
 	private JourneyInsightRepository insightRepository;
@@ -38,6 +44,8 @@ class JourneyEngineRepositoriesIT extends AbstractPostgresIntegrationTest {
 	private SuggestedActionRepository actionRepository;
 	@Autowired
 	private FlightRetailInsightRepository flightRetailInsightRepository;
+	@Autowired
+	private JourneyEventHistoryRepository eventHistoryRepository;
 	@Autowired
 	private ProcessedJourneyEventRepository processedEventRepository;
 
@@ -102,6 +110,71 @@ class JourneyEngineRepositoriesIT extends AbstractPostgresIntegrationTest {
 		List<FlightRetailInsight> found = flightRetailInsightRepository.findByFlightKey("FK-UPSERT");
 		assertEquals(1, found.size());
 		assertEquals(5, found.get(0).getAffectedJourneyCount());
+	}
+
+	@Test
+	void countsJourneysForOverview() {
+		long before = journeyRepository.count();
+
+		journeyRepository.save(Journey.start("J-OV-1", "P-OV-1", WHEN));
+		journeyRepository.save(Journey.start("J-OV-2", "P-OV-2", WHEN));
+
+		assertEquals(before + 2, journeyRepository.count());
+	}
+
+	@Test
+	void countsSignalsBySignalTypeForOverview() {
+		long before = signalRepository.countBySignalType(JourneySignalType.PRICE_SENSITIVITY_INCREASED);
+
+		signalRepository.save(new JourneySignal("SIG-OV-1", "P1", "J-OV-SIG", JourneySignalType.PRICE_SENSITIVITY_INCREASED,
+				JourneyEventType.OFFER_VIEWED, WHEN, 1.0, "reason"));
+		signalRepository.save(new JourneySignal("SIG-OV-2", "P2", "J-OV-SIG2", JourneySignalType.PRICE_SENSITIVITY_INCREASED,
+				JourneyEventType.OFFER_VIEWED, WHEN, 1.0, "reason"));
+
+		assertEquals(before + 2, signalRepository.countBySignalType(JourneySignalType.PRICE_SENSITIVITY_INCREASED));
+	}
+
+	@Test
+	void countsEventsByEventTypeForOverview() {
+		long before = eventHistoryRepository.countByEventType(JourneyEventType.CHECKOUT_ABANDONED);
+
+		eventHistoryRepository.append(new CheckoutAbandoned("J-OV-EVT", "P-OV-EVT", "left checkout", WHEN));
+
+		assertEquals(before + 1, eventHistoryRepository.countByEventType(JourneyEventType.CHECKOUT_ABANDONED));
+	}
+
+	@Test
+	void countsDistinctFlightKeysForOverview() {
+		long before = flightRetailInsightRepository.countDistinctFlightKeys();
+
+		flightRetailInsightRepository.save(flightInsight("FRI-D1", "FK-DISTINCT-A", 3));
+		flightRetailInsightRepository.save(flightInsight("FRI-D2", "FK-DISTINCT-A", 4)); // same flight key
+		flightRetailInsightRepository.save(flightInsight("FRI-D3", "FK-DISTINCT-B", 3));
+
+		assertEquals(before + 2, flightRetailInsightRepository.countDistinctFlightKeys());
+	}
+
+	@Test
+	void findsRecentFlightRisksNewestFirstWithinLimit() {
+		Instant farFuture = Instant.parse("2999-01-01T00:00:00Z");
+		flightRetailInsightRepository.save(new FlightRetailInsight("FRI-RECENT", "FK-RECENT", "PC1234", "SAW", "AMS",
+				DEPARTURE, FlightRetailInsightType.HIGH_PAYMENT_FRICTION_ON_FLIGHT, 5, farFuture, "explanation"));
+
+		List<FlightRetailInsight> recent = flightRetailInsightRepository.findRecent(5);
+
+		assertTrue(recent.size() <= 5);
+		assertEquals("FRI-RECENT", recent.get(0).getInsightId());
+	}
+
+	@Test
+	void findsRecentJourneyActivityNewestFirstWithinLimit() {
+		Instant farFuture = Instant.parse("2999-01-01T00:00:00Z");
+		eventHistoryRepository.append(new CheckoutAbandoned("J-RECENT", "P-RECENT", "left checkout", farFuture));
+
+		List<com.journey.airlinejourney.domain.journeyevent.JourneyEvent> recent = eventHistoryRepository.findRecent(6);
+
+		assertTrue(recent.size() <= 6);
+		assertEquals("J-RECENT", recent.get(0).getJourneyId());
 	}
 
 	@Test

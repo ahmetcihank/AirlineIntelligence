@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.journey.airlinejourney.domain.signal.JourneySignal;
 import com.journey.airlinejourney.domain.signal.JourneySignalRepository;
+import com.journey.airlinejourney.domain.signal.JourneySignalType;
 
 public class InMemoryJourneySignalRepository implements JourneySignalRepository {
 
@@ -25,5 +26,16 @@ public class InMemoryJourneySignalRepository implements JourneySignalRepository 
 	@Override
 	public List<JourneySignal> findByJourneyId(String journeyId) {
 		return signalsByJourneyId.getOrDefault(journeyId, List.of());
+	}
+
+	@Override
+	public long countBySignalType(JourneySignalType signalType) {
+		if (signalType == null) {
+			return 0;
+		}
+		return signalsByJourneyId.values().stream()
+				.flatMap(List::stream)
+				.filter(signal -> signalType == signal.signalType())
+				.count();
 	}
 }

@@ -31,6 +31,11 @@ public class JpaJourneyRepository implements JourneyRepository {
 		return journey;
 	}
 
+	@Override
+	public long count() {
+		return jpaRepository.count();
+	}
+
 	private Journey toDomain(JourneyEntity entity) {
 		FlightContext flightContext = null;
 		if (entity.getFlightNumber() != null || entity.getOrigin() != null

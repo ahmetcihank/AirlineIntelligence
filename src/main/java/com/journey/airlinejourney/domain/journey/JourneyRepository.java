@@ -7,4 +7,6 @@ public interface JourneyRepository {
 	Optional<Journey> findByJourneyId(String journeyId);
 
 	Journey save(Journey journey);
+
+	long count();
 }

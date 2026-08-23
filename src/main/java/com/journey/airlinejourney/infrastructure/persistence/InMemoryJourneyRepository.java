@@ -21,4 +21,9 @@ public class InMemoryJourneyRepository implements JourneyRepository {
 		journeysById.put(journey.getJourneyId(), journey);
 		return journey;
 	}
+
+	@Override
+	public long count() {
+		return journeysById.size();
+	}
 }

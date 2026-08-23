@@ -7,4 +7,6 @@ public interface JourneySignalRepository {
 	JourneySignal save(JourneySignal signal);
 
 	List<JourneySignal> findByJourneyId(String journeyId);
+
+	long countBySignalType(JourneySignalType signalType);
 }

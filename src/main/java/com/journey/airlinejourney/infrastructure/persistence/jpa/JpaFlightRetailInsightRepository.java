@@ -5,6 +5,8 @@ import java.util.List;
 import com.journey.airlinejourney.domain.flightinsight.FlightRetailInsight;
 import com.journey.airlinejourney.domain.flightinsight.FlightRetailInsightRepository;
 
+import org.springframework.data.domain.Limit;
+
 /**
  * PostgreSQL-backed {@link FlightRetailInsightRepository}. {@code save} upserts by {@code insightId}
  * (the derivation service produces a deterministic id per flight key + type), so re-deriving an
@@ -29,6 +31,21 @@ public class JpaFlightRetailInsightRepository implements FlightRetailInsightRepo
 	@Override
 	public List<FlightRetailInsight> findByFlightKey(String flightKey) {
 		return jpaRepository.findByFlightKey(flightKey).stream().map(this::toDomain).toList();
+	}
+
+	@Override
+	public long countDistinctFlightKeys() {
+		return jpaRepository.countDistinctFlightKeys();
+	}
+
+	@Override
+	public List<FlightRetailInsight> findRecent(int limit) {
+		if (limit <= 0) {
+			return List.of();
+		}
+		return jpaRepository.findByOrderByDetectedAtDescInsightIdDesc(Limit.of(limit)).stream()
+				.map(this::toDomain)
+				.toList();
 	}
 
 	private FlightRetailInsightEntity toEntity(FlightRetailInsight insight) {

@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.journey.airlinejourney.domain.signal.JourneySignal;
 import com.journey.airlinejourney.domain.signal.JourneySignalRepository;
+import com.journey.airlinejourney.domain.signal.JourneySignalType;
 
 public class JpaJourneySignalRepository implements JourneySignalRepository {
 
@@ -25,6 +26,14 @@ public class JpaJourneySignalRepository implements JourneySignalRepository {
 	@Override
 	public List<JourneySignal> findByJourneyId(String journeyId) {
 		return jpaRepository.findByJourneyId(journeyId).stream().map(this::toDomain).toList();
+	}
+
+	@Override
+	public long countBySignalType(JourneySignalType signalType) {
+		if (signalType == null) {
+			return 0;
+		}
+		return jpaRepository.countBySignalType(signalType);
 	}
 
 	private JourneySignalEntity toEntity(JourneySignal signal) {

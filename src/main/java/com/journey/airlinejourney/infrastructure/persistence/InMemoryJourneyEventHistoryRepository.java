@@ -7,6 +7,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import com.journey.airlinejourney.domain.journeyevent.JourneyEvent;
 import com.journey.airlinejourney.domain.journeyevent.JourneyEventHistoryRepository;
+import com.journey.airlinejourney.domain.journeyevent.JourneyEventType;
 
 public class InMemoryJourneyEventHistoryRepository implements JourneyEventHistoryRepository {
 
@@ -39,6 +40,27 @@ public class InMemoryJourneyEventHistoryRepository implements JourneyEventHistor
 
 		int fromIndex = Math.max(0, matchingEvents.size() - limit);
 		return List.copyOf(new ArrayList<>(matchingEvents.subList(fromIndex, matchingEvents.size())));
+	}
+
+	@Override
+	public long countByEventType(JourneyEventType eventType) {
+		if (eventType == null) {
+			return 0;
+		}
+		return events.stream()
+				.filter(event -> eventType == event.getType())
+				.count();
+	}
+
+	@Override
+	public List<JourneyEvent> findRecent(int limit) {
+		if (limit <= 0) {
+			return List.of();
+		}
+		return events.stream()
+				.sorted(Comparator.comparing(JourneyEvent::getOccurredAt).reversed())
+				.limit(limit)
+				.toList();
 	}
 
 	private void validateEvent(JourneyEvent event) {

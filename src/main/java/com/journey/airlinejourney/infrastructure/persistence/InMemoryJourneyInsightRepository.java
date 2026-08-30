@@ -1,6 +1,7 @@
 package com.journey.airlinejourney.infrastructure.persistence;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -33,6 +34,20 @@ public class InMemoryJourneyInsightRepository implements JourneyInsightRepositor
 			return List.of();
 		}
 		return insightsByFlightKey.getOrDefault(flightKey, List.of());
+	}
+
+	@Override
+	public List<JourneyInsight> findByJourneyId(String journeyId) {
+		if (journeyId == null || journeyId.isBlank()) {
+			return List.of();
+		}
+		// The store is keyed by flight key, so a journey lookup scans every bucket. Acceptable for
+		// the in-memory profile; the JPA adapter uses an index on journey_id.
+		return insightsByFlightKey.values().stream()
+				.flatMap(List::stream)
+				.filter(insight -> journeyId.equals(insight.journeyId()))
+				.sorted(Comparator.comparing(JourneyInsight::detectedAt))
+				.toList();
 	}
 
 	@Override

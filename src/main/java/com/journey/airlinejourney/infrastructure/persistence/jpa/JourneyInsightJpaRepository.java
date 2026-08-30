@@ -12,6 +12,8 @@ public interface JourneyInsightJpaRepository extends JpaRepository<JourneyInsigh
 
 	List<JourneyInsightEntity> findByFlightKey(String flightKey);
 
+	List<JourneyInsightEntity> findByJourneyIdOrderByDetectedAtAsc(String journeyId);
+
 	@Query("select count(distinct e.journeyId) from JourneyInsightEntity e "
 			+ "where e.flightKey = :flightKey and e.type = :type")
 	long countDistinctJourneysByFlightKeyAndType(@Param("flightKey") String flightKey,

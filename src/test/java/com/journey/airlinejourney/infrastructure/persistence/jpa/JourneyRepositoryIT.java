@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import com.journey.airlinejourney.domain.journey.Journey;
@@ -86,5 +87,20 @@ class JourneyRepositoryIT extends AbstractPostgresIntegrationTest {
 	@Test
 	void returnsEmptyForUnknownJourney() {
 		assertEquals(Optional.empty(), journeyRepository.findByJourneyId("does-not-exist"));
+	}
+
+	@Test
+	void listsJourneysMostRecentlyUpdatedFirstWithJourneyIdTieBreaker() {
+		// updatedAt equals the last applied event's instant, or startedAt when no event was applied.
+		journeyRepository.save(Journey.start("J-LIST-B", "P1", Instant.parse("2026-07-21T10:00:00Z")));
+		journeyRepository.save(Journey.start("J-LIST-C", "P2", Instant.parse("2026-07-21T12:00:00Z")));
+		journeyRepository.save(Journey.start("J-LIST-A", "P3", Instant.parse("2026-07-21T12:00:00Z")));
+
+		List<String> journeyIds = journeyRepository.findAllOrderedByUpdatedAtDesc().stream()
+				.map(Journey::getJourneyId)
+				.filter(id -> id.startsWith("J-LIST-"))
+				.toList();
+
+		assertEquals(List.of("J-LIST-A", "J-LIST-C", "J-LIST-B"), journeyIds);
 	}
 }

@@ -72,6 +72,23 @@ class JourneyEngineRepositoriesIT extends AbstractPostgresIntegrationTest {
 	}
 
 	@Test
+	void findsInsightsByJourneyOrderedByDetectedAtAndScopedToThatJourney() {
+		JourneyInsight later = insight("INS-BJ-2", "P1", "J-BY-JOURNEY", "FK-BJ-A", WHEN.plusSeconds(60));
+		JourneyInsight earlier = insight("INS-BJ-1", "P1", "J-BY-JOURNEY", "FK-BJ-B", WHEN);
+		insightRepository.save(later);
+		insightRepository.save(earlier);
+		// Same flight as one of them, different journey — must not be returned.
+		insightRepository.save(insight("INS-BJ-3", "P2", "J-OTHER", "FK-BJ-A", WHEN));
+
+		assertEquals(List.of(earlier, later), insightRepository.findByJourneyId("J-BY-JOURNEY"));
+	}
+
+	@Test
+	void returnsNoInsightsForUnknownJourney() {
+		assertTrue(insightRepository.findByJourneyId("J-DOES-NOT-EXIST").isEmpty());
+	}
+
+	@Test
 	void countsDistinctJourneysByFlightKeyAndType() {
 		insightRepository.save(insight("INS-C1", "P1", "J-C1", "FK-COUNT"));
 		insightRepository.save(insight("INS-C2", "P2", "J-C2", "FK-COUNT"));
@@ -187,8 +204,13 @@ class JourneyEngineRepositoriesIT extends AbstractPostgresIntegrationTest {
 	}
 
 	private JourneyInsight insight(String insightId, String passengerId, String journeyId, String flightKey) {
+		return insight(insightId, passengerId, journeyId, flightKey, WHEN);
+	}
+
+	private JourneyInsight insight(String insightId, String passengerId, String journeyId, String flightKey,
+			Instant detectedAt) {
 		return new JourneyInsight(insightId, passengerId, journeyId, JourneyInsightType.PAYMENT_FRICTION,
-				BusinessImpactType.CONVERSION_RISK, InsightSeverity.HIGH, "SIG-src", WHEN, "explanation",
+				BusinessImpactType.CONVERSION_RISK, InsightSeverity.HIGH, "SIG-src", detectedAt, "explanation",
 				flightKey, "PC1234", "SAW", "AMS", DEPARTURE);
 	}
 

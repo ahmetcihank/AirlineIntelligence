@@ -1,5 +1,6 @@
 package com.journey.airlinejourney.infrastructure.persistence.jpa;
 
+import java.util.List;
 import java.util.Optional;
 
 import com.journey.airlinejourney.domain.journey.Journey;
@@ -23,6 +24,11 @@ public class JpaJourneyRepository implements JourneyRepository {
 	@Override
 	public Optional<Journey> findByJourneyId(String journeyId) {
 		return jpaRepository.findById(journeyId).map(this::toDomain);
+	}
+
+	@Override
+	public List<Journey> findAllOrderedByUpdatedAtDesc() {
+		return jpaRepository.findByOrderByUpdatedAtDescJourneyIdAsc().stream().map(this::toDomain).toList();
 	}
 
 	@Override

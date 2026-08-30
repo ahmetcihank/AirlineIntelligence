@@ -39,6 +39,14 @@ public class JpaJourneyInsightRepository implements JourneyInsightRepository {
 	}
 
 	@Override
+	public List<JourneyInsight> findByJourneyId(String journeyId) {
+		if (journeyId == null || journeyId.isBlank()) {
+			return List.of();
+		}
+		return jpaRepository.findByJourneyIdOrderByDetectedAtAsc(journeyId).stream().map(this::toDomain).toList();
+	}
+
+	@Override
 	public long countByFlightKeyAndType(String flightKey, JourneyInsightType type) {
 		if (flightKey == null || flightKey.isBlank() || type == null) {
 			return 0;

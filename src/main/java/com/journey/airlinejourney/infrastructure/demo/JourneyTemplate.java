@@ -7,7 +7,11 @@ package com.journey.airlinejourney.infrastructure.demo;
  */
 public enum JourneyTemplate {
 
-	/** FLIGHT_SEARCHED → OFFER_VIEWED → PRODUCT_ADDED_TO_BASKET → BOOKING_CREATED. */
+	/**
+	 * FLIGHT_SEARCHED → OFFER_VIEWED → PRODUCT_ADDED_TO_BASKET(SEAT) → [PRODUCT_ADDED_TO_BASKET(BAG)]
+	 * → BOOKING_CREATED. The only shape that books, so the only one that can produce an ancillary
+	 * attach; whether the bag is there is decided by the flight's {@link AncillaryProfile}.
+	 */
 	SUCCESSFUL,
 
 	/** FLIGHT_SEARCHED → OFFER_VIEWED → PRODUCT_ADDED_TO_BASKET → PAYMENT_FAILED × 2 → CHECKOUT_ABANDONED. */

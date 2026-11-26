@@ -3,6 +3,7 @@ package com.journey.airlinejourney.infrastructure.demo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -21,7 +22,8 @@ class DemoDataGeneratorTest {
 
 	private static final FlightContext FLIGHT =
 			new FlightContext("TK9999", "IST", "AMS", LocalDate.of(2026, 8, 15));
-	private static final Instant BASE_TIME = Instant.parse("2026-08-08T10:00:00Z");
+	private static final AncillaryProfile PROFILE = AncillaryProfile.risingTowardsDeparture(
+			new BigDecimal("45.00"), 0.20, 0.25, 0.32, 0.38, 0.45, 0.50, 0.55);
 
 	private DemoDataGenerator generatorWithSeed(long seed) {
 		DemoProperties properties = new DemoProperties();
@@ -32,7 +34,7 @@ class DemoDataGeneratorTest {
 
 	@Test
 	void generatesOneJourneyPerConfiguredCount() {
-		DemoScenario scenario = new DemoScenario("Mixed", FLIGHT, BASE_TIME, 10, 5, 3, 2);
+		DemoScenario scenario = new DemoScenario("Mixed", FLIGHT, PROFILE, 10, 5, 3, 2);
 
 		List<DemoJourney> journeys = generatorWithSeed(42).buildJourneys(scenario);
 
@@ -45,7 +47,7 @@ class DemoDataGeneratorTest {
 
 	@Test
 	void producesEquivalentOutputForSameScenarioAndSeed() {
-		DemoScenario scenario = new DemoScenario("Mixed", FLIGHT, BASE_TIME, 10, 5, 3, 2);
+		DemoScenario scenario = new DemoScenario("Mixed", FLIGHT, PROFILE, 10, 5, 3, 2);
 
 		List<DemoJourney> first = generatorWithSeed(42).buildJourneys(scenario);
 		List<DemoJourney> second = generatorWithSeed(42).buildJourneys(scenario);
@@ -56,7 +58,7 @@ class DemoDataGeneratorTest {
 
 	@Test
 	void paymentFrictionJourneyFollowsTheProductionEventSequence() {
-		DemoScenario scenario = new DemoScenario("Friction", FLIGHT, BASE_TIME, 0, 1, 0, 0);
+		DemoScenario scenario = new DemoScenario("Friction", FLIGHT, PROFILE, 0, 1, 0, 0);
 
 		DemoJourney journey = generatorWithSeed(42).buildJourneys(scenario).get(0);
 

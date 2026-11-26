@@ -4,6 +4,7 @@ import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -49,8 +50,10 @@ class DemoDataPipelineIntegrationTest {
 	void seededPaymentCrisisIsInterpretedByTheRealEngine() {
 		FlightContext flight = new FlightContext("TK-PIPE", "IST", "FRA", LocalDate.of(2026, 8, 15));
 		String flightKey = flight.flightKey();
-		DemoScenario scenario = new DemoScenario(
-				"Pipeline Payment Crisis", flight, Instant.parse("2026-08-08T09:00:00Z"), 2, 3, 0, 0);
+		DemoScenario scenario = new DemoScenario("Pipeline Payment Crisis", flight,
+				AncillaryProfile.risingTowardsDeparture(new BigDecimal("45.00"),
+						0.20, 0.25, 0.32, 0.38, 0.45, 0.50, 0.55),
+				2, 3, 0, 0);
 
 		int generated = generator.generate(scenario);
 		assertEquals(5, generated);

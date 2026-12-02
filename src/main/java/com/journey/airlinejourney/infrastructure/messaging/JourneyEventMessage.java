@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.Map;
 import java.util.Optional;
 
+import com.journey.airlinejourney.domain.journeyevent.AncillaryOfferShown;
 import com.journey.airlinejourney.domain.journeyevent.BookingCreated;
 import com.journey.airlinejourney.domain.journeyevent.ChannelContext;
 import com.journey.airlinejourney.domain.journeyevent.CheckoutAbandoned;
@@ -14,6 +15,7 @@ import com.journey.airlinejourney.domain.journeyevent.FlightSearched;
 import com.journey.airlinejourney.domain.journeyevent.JourneyEvent;
 import com.journey.airlinejourney.domain.journeyevent.JourneyEventType;
 import com.journey.airlinejourney.domain.journeyevent.OfferContext;
+import com.journey.airlinejourney.domain.journeyevent.OfferPlacement;
 import com.journey.airlinejourney.domain.journeyevent.OfferViewed;
 import com.journey.airlinejourney.domain.journeyevent.PaymentFailed;
 import com.journey.airlinejourney.domain.journeyevent.ProductAddedToBasket;
@@ -76,7 +78,9 @@ public class JourneyEventMessage {
 			case CHECKOUT_ABANDONED -> new CheckoutAbandoned(journeyId, passengerId, metadataValue("reason"),
 					fc, cc, occurredAt, eventId, version);
 			case BOOKING_CREATED -> new BookingCreated(journeyId, passengerId, metadataValue("bookingReference"),
-					fc, cc, occurredAt, eventId, version);
+					offerContextOrNull(), fc, cc, occurredAt, eventId, version);
+			case ANCILLARY_OFFER_SHOWN -> new AncillaryOfferShown(journeyId, passengerId, productContext(),
+					placement(), fc, cc, occurredAt, eventId, version);
 		};
 	}
 
@@ -225,6 +229,27 @@ public class JourneyEventMessage {
 	private OfferContext offerContext() {
 		return new OfferContext(metadataValue("offerId"), Optional.ofNullable(metadataValue("fareFamily")),
 				Optional.ofNullable(metadataValue("cabin")), decimal("totalPrice"), metadataValue("currency"));
+	}
+
+	private OfferContext offerContextOrNull() {
+		if (metadataValue("offerId") == null && metadataValue("fareFamily") == null
+				&& metadataValue("cabin") == null) {
+			return null;
+		}
+		return offerContext();
+	}
+
+	private OfferPlacement placement() {
+		String value = metadataValue("placement");
+		if (value == null || value.isBlank()) {
+			return OfferPlacement.UNKNOWN;
+		}
+		try {
+			return OfferPlacement.valueOf(value.toUpperCase(java.util.Locale.ROOT));
+		}
+		catch (IllegalArgumentException ex) {
+			return OfferPlacement.UNKNOWN;
+		}
 	}
 
 	private ProductContext productContext() {

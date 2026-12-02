@@ -4,7 +4,8 @@ import java.time.Instant;
 import java.util.Optional;
 
 public sealed interface JourneyEvent permits FlightSearched, OfferViewed, ProductAddedToBasket,
-		ProductRemovedFromBasket, PaymentFailed, CheckoutAbandoned, BookingCreated {
+		ProductRemovedFromBasket, PaymentFailed, CheckoutAbandoned, BookingCreated,
+		AncillaryOfferShown {
 
 	String eventId();
 
@@ -51,6 +52,15 @@ public sealed interface JourneyEvent permits FlightSearched, OfferViewed, Produc
 	}
 
 	default Optional<ChannelContext> optionalChannelContext() {
+		return Optional.empty();
+	}
+
+	/**
+	 * The offer the passenger was looking at, where the event carries one. Only the events that
+	 * establish which fare was chosen ({@code OFFER_VIEWED}, {@code BOOKING_CREATED}) return a
+	 * value; it is what the journey's fare family is captured from.
+	 */
+	default Optional<OfferContext> optionalOfferContext() {
 		return Optional.empty();
 	}
 }

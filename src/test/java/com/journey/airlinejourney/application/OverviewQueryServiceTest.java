@@ -11,6 +11,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.journey.testsupport.EmptyObjectProvider;
+
 import com.journey.airlinejourney.domain.flightinsight.FlightRetailInsight;
 import com.journey.airlinejourney.domain.flightinsight.FlightRetailInsightType;
 import com.journey.airlinejourney.domain.journey.Journey;
@@ -40,7 +42,7 @@ class OverviewQueryServiceTest {
 		eventHistoryRepository = new InMemoryJourneyEventHistoryRepository();
 		flightRetailInsightRepository = new InMemoryFlightRetailInsightRepository();
 		queryService = new OverviewQueryService(journeyRepository, signalRepository, eventHistoryRepository,
-				flightRetailInsightRepository);
+				flightRetailInsightRepository, EmptyObjectProvider.empty());
 	}
 
 	@Test
@@ -149,5 +151,4 @@ class OverviewQueryServiceTest {
 				detectedAt,
 				"Payment friction detected across multiple journeys on this flight."
 		);
-	}
-}
+	}}

@@ -10,7 +10,9 @@ import com.journey.airlinejourney.domain.journeyevent.JourneyEventHistoryReposit
 import com.journey.ancillary.domain.AncillaryBucket;
 import com.journey.ancillary.domain.AncillaryBucketCalculator;
 import com.journey.ancillary.domain.AncillaryBucketRepository;
+import com.journey.ancillary.domain.AncillaryTrackingConfig;
 import com.journey.ancillary.domain.AttachRateQuery;
+import com.journey.ancillary.domain.FareFamilyCatalog;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,12 +39,17 @@ public class InMemoryAncillaryBucketRepository implements AncillaryBucketReposit
 
 	private final JourneyEventHistoryRepository eventHistoryRepository;
 	private final AncillaryBucketCalculator calculator;
+	private final FareFamilyCatalog fareFamilyCatalog;
+	private final AncillaryTrackingConfig trackingConfig;
 	private final Clock clock;
 
 	public InMemoryAncillaryBucketRepository(JourneyEventHistoryRepository eventHistoryRepository,
-			AncillaryBucketCalculator calculator, Clock clock) {
+			AncillaryBucketCalculator calculator, FareFamilyCatalog fareFamilyCatalog,
+			AncillaryTrackingConfig trackingConfig, Clock clock) {
 		this.eventHistoryRepository = eventHistoryRepository;
 		this.calculator = calculator;
+		this.fareFamilyCatalog = fareFamilyCatalog;
+		this.trackingConfig = trackingConfig;
 		this.clock = clock;
 	}
 
@@ -68,6 +75,6 @@ public class InMemoryAncillaryBucketRepository implements AncillaryBucketReposit
 			log.warn("In-memory event history reached the {} event scan limit; ancillary buckets may be "
 					+ "incomplete. Run the postgres profile for datasets of this size.", EVENT_SCAN_LIMIT);
 		}
-		return calculator.calculate(events);
+		return calculator.calculate(events, fareFamilyCatalog, trackingConfig.offerTrackingSince());
 	}
 }

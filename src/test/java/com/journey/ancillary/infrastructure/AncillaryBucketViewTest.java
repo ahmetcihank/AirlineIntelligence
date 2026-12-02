@@ -21,19 +21,14 @@ import com.journey.airlinejourney.domain.journeyevent.ProductAddedToBasket;
 import com.journey.airlinejourney.domain.journeyevent.ProductContext;
 import com.journey.airlinejourney.domain.journeyevent.ProductType;
 import com.journey.airlinejourney.domain.journeyevent.SalesChannel;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.AbstractPostgresIntegrationTest;
 import com.journey.ancillary.domain.AncillaryBucketRefresher;
-import com.journey.demo.DemoApplication;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
 
 /**
  * Asserts what V3 actually built, and what the view says in absolute terms for one hand-written
@@ -46,22 +41,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
  *
  * <p>Requires a running Docker daemon.
  */
-@SpringBootTest(classes = DemoApplication.class)
-@ActiveProfiles("postgres")
-class AncillaryBucketViewTest {
-
-	static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
-
-	static {
-		POSTGRES.start();
-	}
-
-	@DynamicPropertySource
-	static void datasourceProperties(DynamicPropertyRegistry registry) {
-		registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-		registry.add("spring.datasource.username", POSTGRES::getUsername);
-		registry.add("spring.datasource.password", POSTGRES::getPassword);
-	}
+class AncillaryBucketViewTest extends AbstractPostgresIntegrationTest {
 
 	private static final LocalDate DEPARTURE = LocalDate.of(2026, 8, 15);
 	private static final FlightContext IST_LHR = new FlightContext("TK1001", "IST", "LHR", DEPARTURE);
@@ -138,12 +118,12 @@ class AncillaryBucketViewTest {
 		assertEquals("8-14", bag.get("dtd_band"));
 		assertEquals(LocalDate.of(2026, 8, 5), ((java.sql.Date) bag.get("bucket_date")).toLocalDate());
 		assertEquals("WEB", bag.get("sales_channel"));
-		assertEquals(0L, bag.get("searches"), "the search happened two days earlier, in another bucket");
-		assertEquals(1L, bag.get("bookings"));
-		assertEquals(1L, bag.get("attached_bookings"));
-		assertEquals(1L, bag.get("attached_units"));
-		assertEquals(1L, bag.get("basket_adds"));
-		assertEquals(0L, bag.get("basket_removes"));
+		assertEquals(0L, count(bag, "searches"), "the search happened two days earlier, in another bucket");
+		assertEquals(1L, count(bag, "bookings"));
+		assertEquals(1L, count(bag, "attached_bookings"));
+		assertEquals(1L, count(bag, "attached_units"));
+		assertEquals(1L, count(bag, "basket_adds"));
+		assertEquals(0L, count(bag, "basket_removes"));
 		assertEquals(0, new BigDecimal("45.00").compareTo((BigDecimal) bag.get("avg_price")));
 		assertEquals("EUR", bag.get("currency"));
 
@@ -151,8 +131,8 @@ class AncillaryBucketViewTest {
 		Map<String, Object> seat = row("""
 				SELECT * FROM ancillary_daily_bucket
 				 WHERE route = 'IST-LHR' AND dtd = 10 AND product_type = 'SEAT'""");
-		assertEquals(1L, seat.get("bookings"), "the denominator is the same for every product type");
-		assertEquals(0L, seat.get("attached_bookings"));
+		assertEquals(1L, count(seat, "bookings"), "the denominator is the same for every product type");
+		assertEquals(0L, count(seat, "attached_bookings"));
 		assertNotNull(seat.get("dtd_band"));
 		assertEquals(null, seat.get("avg_price"), "no seat was ever added, so there is no price to report");
 
@@ -173,8 +153,8 @@ class AncillaryBucketViewTest {
 				SELECT * FROM ancillary_daily_bucket
 				 WHERE route = 'IST-LHR' AND dtd = 12 AND product_type = 'BAG'""");
 
-		assertEquals(1L, searchDay.get("searches"));
-		assertEquals(0L, searchDay.get("bookings"));
+		assertEquals(1L, count(searchDay, "searches"));
+		assertEquals(0L, count(searchDay, "bookings"));
 		assertEquals("8-14", searchDay.get("dtd_band"));
 		assertTrue(count("SELECT COUNT(*) FROM ancillary_daily_bucket WHERE dtd = 12") > 0);
 	}
@@ -184,6 +164,17 @@ class AncillaryBucketViewTest {
 	private long count(String sql) {
 		Long value = jdbcTemplate.queryForObject(sql, Long.class);
 		return value == null ? 0L : value;
+	}
+
+	/**
+	 * Counter columns come back as different Java types depending on how PostgreSQL widened them —
+	 * a plain COUNT is bigint, a SUM over bigint is numeric — and comparing the boxed values
+	 * directly would fail on the type rather than on the number.
+	 */
+	private long count(Map<String, Object> row, String column) {
+		Object value = row.get(column);
+		assertNotNull(value, () -> "no value for " + column);
+		return ((Number) value).longValue();
 	}
 
 	private Map<String, Object> row(String sql) {

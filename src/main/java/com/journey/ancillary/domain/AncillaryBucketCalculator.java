@@ -8,6 +8,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -42,7 +43,19 @@ public class AncillaryBucketCalculator {
 	/** UTC day boundary, as in the view. An airline-local calendar would change this one constant. */
 	private static final ZoneOffset BUCKET_ZONE = ZoneOffset.UTC;
 
+	private final JourneyOutcomeClassifier classifier = new JourneyOutcomeClassifier();
+
+	/**
+	 * Without fare data or a tracking boundary: no booking is excluded from the denominator and
+	 * nothing is ever classified as INCLUDED_IN_FARE or UNTRACKED.
+	 */
 	public List<AncillaryBucket> calculate(Collection<JourneyEvent> events) {
+		return calculate(events, FareFamilyCatalog.empty(), Instant.EPOCH);
+	}
+
+	public List<AncillaryBucket> calculate(Collection<JourneyEvent> events, FareFamilyCatalog catalog,
+			Instant trackingSince) {
+
 		if (events == null || events.isEmpty()) {
 			return List.of();
 		}
@@ -58,8 +71,30 @@ public class AncillaryBucketCalculator {
 		List<BookingFact> bookingFacts = bookingFacts(bookedAtByJourney, flightByJourney, channelByJourney);
 		List<SearchFact> searchFacts = searchFacts(stream);
 		List<BasketFact> basketFacts = basketFacts(stream, flightByJourney, channelByJourney);
+		Map<String, Map<ProductType, AncillaryOutcome>> outcomesByJourney =
+				classifyJourneys(stream, bookedAtByJourney, catalog, trackingSince);
 
-		return assemble(bookingFacts, searchFacts, basketFacts, netBasketByJourney);
+		return assemble(bookingFacts, searchFacts, basketFacts, netBasketByJourney, outcomesByJourney);
+	}
+
+	/**
+	 * Labels every booked journey's relationship with each product. Done per journey rather than
+	 * per bucket because an outcome is a property of the journey; the bucket only counts them.
+	 */
+	private Map<String, Map<ProductType, AncillaryOutcome>> classifyJourneys(List<JourneyEvent> stream,
+			Map<String, Instant> bookedAtByJourney, FareFamilyCatalog catalog, Instant trackingSince) {
+
+		Map<String, List<JourneyEvent>> byJourney = new HashMap<>();
+		for (JourneyEvent event : stream) {
+			if (bookedAtByJourney.containsKey(event.journeyId())) {
+				byJourney.computeIfAbsent(event.journeyId(), key -> new ArrayList<>()).add(event);
+			}
+		}
+
+		Map<String, Map<ProductType, AncillaryOutcome>> outcomes = new HashMap<>();
+		byJourney.forEach((journeyId, journeyEvents) ->
+				outcomes.put(journeyId, classifier.classify(journeyEvents, catalog, trackingSince)));
+		return outcomes;
 	}
 
 	// --- Stage 1: events ------------------------------------------------------------------------
@@ -284,7 +319,8 @@ public class AncillaryBucketCalculator {
 	// --- Stage 5: the bucket --------------------------------------------------------------------
 
 	private List<AncillaryBucket> assemble(List<BookingFact> bookingFacts, List<SearchFact> searchFacts,
-			List<BasketFact> basketFacts, Map<String, Map<NetBasketKey, Long>> netBasketByJourney) {
+			List<BasketFact> basketFacts, Map<String, Map<NetBasketKey, Long>> netBasketByJourney,
+			Map<String, Map<ProductType, AncillaryOutcome>> outcomesByJourney) {
 
 		Set<BucketKey> grain = new LinkedHashSet<>();
 		bookingFacts.forEach(fact -> grain.add(fact.key()));
@@ -316,7 +352,8 @@ public class AncillaryBucketCalculator {
 			// type, so a product type that is never attached on a route reads as a zero rather
 			// than as a missing row the client has to infer.
 			for (ProductType productType : ProductType.values()) {
-				buckets.add(bucket(key, productType, searches, bookedJourneys, baskets, netBasketByJourney));
+				buckets.add(bucket(key, productType, searches, bookedJourneys, baskets, netBasketByJourney,
+						outcomesByJourney));
 			}
 		}
 		return List.copyOf(buckets);
@@ -324,11 +361,19 @@ public class AncillaryBucketCalculator {
 
 	private AncillaryBucket bucket(BucketKey key, ProductType productType, long searches,
 			Set<String> bookedJourneys, List<BasketFact> baskets,
-			Map<String, Map<NetBasketKey, Long>> netBasketByJourney) {
+			Map<String, Map<NetBasketKey, Long>> netBasketByJourney,
+			Map<String, Map<ProductType, AncillaryOutcome>> outcomesByJourney) {
 
 		long attachedBookings = 0;
 		long attachedUnits = 0;
+		Map<AncillaryOutcome, Long> outcomeTally = new EnumMap<>(AncillaryOutcome.class);
 		for (String journeyId : bookedJourneys) {
+			AncillaryOutcome outcome = outcomesByJourney
+					.getOrDefault(journeyId, Map.of())
+					.get(productType);
+			if (outcome != null) {
+				outcomeTally.merge(outcome, 1L, Long::sum);
+			}
 			long units = 0;
 			for (Map.Entry<NetBasketKey, Long> entry
 					: netBasketByJourney.getOrDefault(journeyId, Map.of()).entrySet()) {
@@ -368,8 +413,8 @@ public class AncillaryBucketCalculator {
 
 		return new AncillaryBucket(key.route(), key.dtd(), DtdBand.of(key.dtd()), key.bucketDate(),
 				productType, key.salesChannel(), searches, bookedJourneys.size(), attachedBookings,
-				attachedUnits, adds, removes, averagePrice(priceSum, pricedAdds),
-				dominantCurrency(currencyCounts));
+				attachedUnits, OutcomeCounts.of(outcomeTally), adds, removes,
+				averagePrice(priceSum, pricedAdds), dominantCurrency(currencyCounts));
 	}
 
 	/** Matches the view's {@code ROUND(AVG(price), 2)}; null when nothing was added here. */

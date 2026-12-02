@@ -25,23 +25,18 @@ import com.journey.airlinejourney.domain.journeyevent.ProductContext;
 import com.journey.airlinejourney.domain.journeyevent.ProductRemovedFromBasket;
 import com.journey.airlinejourney.domain.journeyevent.ProductType;
 import com.journey.airlinejourney.domain.journeyevent.SalesChannel;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.AbstractPostgresIntegrationTest;
 import com.journey.ancillary.domain.AncillaryBucket;
 import com.journey.ancillary.domain.AncillaryBucketCalculator;
 import com.journey.ancillary.domain.AncillaryBucketRefresher;
 import com.journey.ancillary.domain.AncillaryBucketRepository;
 import com.journey.ancillary.domain.AttachRateGrouping;
 import com.journey.ancillary.domain.AttachRateQuery;
-import com.journey.demo.DemoApplication;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
 
 /**
  * The load-bearing test of the bucket layer: {@code ancillary_daily_bucket} and
@@ -55,22 +50,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
  *
  * <p>Requires a running Docker daemon.
  */
-@SpringBootTest(classes = DemoApplication.class)
-@ActiveProfiles("postgres")
-class AncillaryBucketViewParityTest {
-
-	static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
-
-	static {
-		POSTGRES.start();
-	}
-
-	@DynamicPropertySource
-	static void datasourceProperties(DynamicPropertyRegistry registry) {
-		registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-		registry.add("spring.datasource.username", POSTGRES::getUsername);
-		registry.add("spring.datasource.password", POSTGRES::getPassword);
-	}
+class AncillaryBucketViewParityTest extends AbstractPostgresIntegrationTest {
 
 	private static final LocalDate DEPARTURE = LocalDate.of(2026, 8, 15);
 	private static final FlightContext IST_LHR = new FlightContext("TK1001", "IST", "LHR", DEPARTURE);

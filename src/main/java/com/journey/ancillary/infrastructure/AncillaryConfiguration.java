@@ -1,6 +1,9 @@
 package com.journey.ancillary.infrastructure;
 
+import com.journey.ancillary.domain.AncillaryActionPolicy;
 import com.journey.ancillary.domain.AncillaryBucketCalculator;
+import com.journey.ancillary.domain.PeerGroupResolver;
+import com.journey.ancillary.domain.RouteMetaRepository;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -19,5 +22,15 @@ class AncillaryConfiguration {
 	@Bean
 	AncillaryBucketCalculator ancillaryBucketCalculator() {
 		return new AncillaryBucketCalculator();
+	}
+
+	@Bean
+	PeerGroupResolver peerGroupResolver(RouteMetaRepository routeMetaRepository) {
+		return new PeerGroupResolver(routeMetaRepository);
+	}
+
+	@Bean
+	AncillaryActionPolicy ancillaryActionPolicy() {
+		return new AncillaryActionPolicy();
 	}
 }

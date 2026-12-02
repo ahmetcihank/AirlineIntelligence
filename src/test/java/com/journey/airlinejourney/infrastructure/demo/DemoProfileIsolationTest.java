@@ -2,7 +2,7 @@ package com.journey.airlinejourney.infrastructure.demo;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.journey.demo.DemoApplication;
+import com.journey.demo.JourneyInsightsApplication;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,7 +14,7 @@ import org.springframework.test.context.ActiveProfiles;
  * Guards profile isolation: outside the {@code demo} profile none of the demo seeding infrastructure
  * is instantiated, so a normal application start can never seed demo data.
  */
-@SpringBootTest(classes = DemoApplication.class)
+@SpringBootTest(classes = JourneyInsightsApplication.class)
 @ActiveProfiles("inmemory")
 class DemoProfileIsolationTest {
 

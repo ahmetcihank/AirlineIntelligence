@@ -17,8 +17,12 @@ final class BookingCurve {
 	 * Relative weight of each band, in {@link DemoDtdBand} order. They are per-band totals, not
 	 * per-day rates: the narrow bands near departure are deliberately as heavy as the wide ones
 	 * far out.
+	 *
+	 * <p>The near bands also carry enough volume for a peer median to stand on. A realistic curve
+	 * that leaves four of the seven bands below the sample threshold would be a demo in which the
+	 * system mostly declines to conclude anything — true to life, useless to look at.
 	 */
-	private static final int[] BAND_WEIGHTS = {12, 12, 24, 20, 14, 14, 4};
+	private static final int[] BAND_WEIGHTS = {15, 13, 24, 19, 15, 10, 4};
 
 	private static final int TOTAL_WEIGHT = 100;
 

@@ -24,6 +24,14 @@ public class DemoProperties {
 	/** Seed used to make generated journeys, event ordering and timestamps reproducible. */
 	private long seed = 42L;
 
+	/**
+	 * When ANCILLARY_OFFER_SHOWN starts being produced in the generated history. Journeys that
+	 * book before it emit no offer event at all, which is what a real deployment looks like before
+	 * the instrumentation shipped — and what makes the UNTRACKED bucket on screen mean something
+	 * rather than being a label with no data behind it.
+	 */
+	private java.time.Instant ancillaryOfferTrackingSince = java.time.Instant.parse("2026-06-16T00:00:00Z");
+
 	public boolean isSeedData() {
 		return seedData;
 	}
@@ -38,5 +46,13 @@ public class DemoProperties {
 
 	public void setSeed(long seed) {
 		this.seed = seed;
+	}
+
+	public java.time.Instant getAncillaryOfferTrackingSince() {
+		return ancillaryOfferTrackingSince;
+	}
+
+	public void setAncillaryOfferTrackingSince(java.time.Instant ancillaryOfferTrackingSince) {
+		this.ancillaryOfferTrackingSince = ancillaryOfferTrackingSince;
 	}
 }

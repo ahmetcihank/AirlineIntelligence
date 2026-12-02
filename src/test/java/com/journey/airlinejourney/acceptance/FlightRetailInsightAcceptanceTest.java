@@ -27,7 +27,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
 
 /**
  * End-to-end acceptance test for the Journey Engine flight-retail-insight flow.
@@ -48,10 +47,9 @@ import org.springframework.test.context.ActiveProfiles;
  * <p>The test is deliberately <strong>not</strong> {@code @Transactional}: the production listener
  * is an {@code @Async @TransactionalEventListener(AFTER_COMMIT)}, so the journey-processing
  * transaction must commit for real for the listener to fire. It reuses the shared container from
- * {@link AbstractPostgresIntegrationTest} and pins {@code @ActiveProfiles("postgres")} so the JPA
- * persistence wiring (rather than the default in-memory profile) is active.
+ * {@link AbstractPostgresIntegrationTest}, which activates the {@code postgres} profile so the JPA
+ * persistence wiring (rather than the default in-memory profile) is used.
  */
-@ActiveProfiles("postgres")
 class FlightRetailInsightAcceptanceTest extends AbstractPostgresIntegrationTest {
 
 	@Autowired

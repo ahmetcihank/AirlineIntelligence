@@ -8,6 +8,7 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 
 import com.journey.ancillary.domain.AncillaryBucketRefresher;
 import com.journey.ancillary.domain.RefreshResult;
@@ -36,7 +37,14 @@ public class PostgresAncillaryBucketRefresher implements AncillaryBucketRefreshe
 	/** Arbitrary but fixed application-wide key identifying the bucket refresh. */
 	static final long ADVISORY_LOCK_KEY = 8_241_017L;
 
-	private static final String REFRESH_SQL = "REFRESH MATERIALIZED VIEW CONCURRENTLY ancillary_daily_bucket";
+	/**
+	 * Order matters: the bucket joins to the outcome view, so classifying first means the counters
+	 * are built from the same pass over history the rates are. Rebuilding them the other way round
+	 * would leave a cell's rate one refresh ahead of its explanation.
+	 */
+	private static final List<String> REFRESH_SQL = List.of(
+			"REFRESH MATERIALIZED VIEW CONCURRENTLY journey_product_outcome",
+			"REFRESH MATERIALIZED VIEW CONCURRENTLY ancillary_daily_bucket");
 	private static final String COUNT_SQL = "SELECT COUNT(*) FROM ancillary_daily_bucket";
 	private static final String UPDATE_META_SQL = """
 			UPDATE ancillary_bucket_meta
@@ -72,7 +80,9 @@ public class PostgresAncillaryBucketRefresher implements AncillaryBucketRefreshe
 		try {
 			long startedAtMillis = clock.millis();
 			try (Statement statement = connection.createStatement()) {
-				statement.execute(REFRESH_SQL);
+				for (String sql : REFRESH_SQL) {
+					statement.execute(sql);
+				}
 			}
 			long rowCount = count(connection);
 			Instant refreshedAt = clock.instant();

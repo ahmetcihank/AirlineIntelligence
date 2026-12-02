@@ -12,6 +12,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import com.journey.airlinejourney.domain.journeyevent.JourneyEvent;
 import com.journey.airlinejourney.domain.journeyevent.ProductType;
@@ -55,28 +56,37 @@ class DemoSeedShapeTest {
 	void theLeakingRouteDipsInTheFourToSevenBandOnEnoughBookingsToBelieve() {
 		AttachRateCell leaking = bagCell(report(LEAKING_ROUTE), DtdBand.FOUR_SEVEN);
 
-		assertTrue(leaking.bookings() >= 40,
-				() -> "the 4-7 band needs a believable sample, was " + leaking.bookings() + " bookings");
+		assertTrue(leaking.eligibleBookings() >= 40,
+				() -> "the 4-7 band needs a believable sample, was " + leaking.eligibleBookings()
+						+ " eligible bookings");
 		assertTrue(rate(leaking) < 0.25,
 				() -> "bag attach in the 4-7 band should have collapsed, was " + rate(leaking));
 		assertTrue(!leaking.lowSample(),
 				"a cell this size must not be flagged lowSample, or the dip reads as noise");
 	}
 
+	/** The three bands the demo deliberately breaks, each for a different reason. */
+	private static final Set<DtdBand> LEAKING_BANDS =
+			Set.of(DtdBand.FIFTEEN_THIRTY, DtdBand.FOUR_SEVEN, DtdBand.ZERO_ONE);
+
 	@Test
-	void theLeakingRouteLooksNormalInEveryOtherBand() {
+	void theLeakingRouteLooksNormalInEveryBandItIsNotMeantToLeakIn() {
 		AttachRateReport leaking = report(LEAKING_ROUTE);
+		AttachRateReport healthy = report(HEALTHY_ROUTE);
 
 		for (DtdBand band : DtdBand.values()) {
-			if (band == DtdBand.FOUR_SEVEN) {
+			if (LEAKING_BANDS.contains(band)) {
 				continue;
 			}
 			AttachRateCell cell = bagCell(leaking, band);
-			if (cell.bookings() < 20) {
+			if (cell.eligibleBookings() < 20) {
 				continue; // too thin to assert a rate on
 			}
-			assertTrue(rate(cell) > 0.15,
-					() -> "band " + band.label() + " should track the healthy curve, was " + rate(cell));
+			// Close to the control route, so a flight-level average hides all three dips.
+			double reference = rate(bagCell(healthy, band));
+			assertTrue(rate(cell) > reference - 0.12,
+					() -> "band " + band.label() + " should track the healthy curve, was "
+							+ rate(cell) + " against " + reference);
 		}
 	}
 

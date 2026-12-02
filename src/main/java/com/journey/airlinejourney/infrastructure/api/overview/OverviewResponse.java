@@ -7,7 +7,8 @@ import com.journey.airlinejourney.application.OverviewSummary;
 public record OverviewResponse(
 		OverviewMetricsResponse metrics,
 		List<RecentFlightRiskResponse> recentFlightRisks,
-		List<RecentJourneyActivityResponse> recentJourneyActivity
+		List<RecentJourneyActivityResponse> recentJourneyActivity,
+		AncillaryOverviewResponse ancillary
 ) {
 
 	public static OverviewResponse from(OverviewSummary summary) {
@@ -26,6 +27,7 @@ public record OverviewResponse(
 				.map(RecentJourneyActivityResponse::from)
 				.toList();
 
-		return new OverviewResponse(metrics, recentFlightRisks, recentJourneyActivity);
+		return new OverviewResponse(metrics, recentFlightRisks, recentJourneyActivity,
+				AncillaryOverviewResponse.from(summary.ancillary()));
 	}
 }

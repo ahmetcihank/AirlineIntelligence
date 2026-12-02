@@ -22,6 +22,9 @@ public class Journey {
 	private FlightContext flightContext;
 	private ChannelContext channelContext;
 	private ProductContext lastProductContext;
+	private String fareFamily;
+	private String cabin;
+	private Instant lastAncillaryOfferAt;
 	private final Instant startedAt;
 	private JourneyStage currentStage;
 	private BasketStatus basketStatus;
@@ -35,7 +38,8 @@ public class Journey {
 				   ChannelContext channelContext, ProductContext lastProductContext,
 				   Instant startedAt, JourneyStage currentStage,
 				   BasketStatus basketStatus, PaymentStatus paymentStatus, BookingStatus bookingStatus,
-				   JourneyEventType lastEventType, Instant lastEventTime, Instant updatedAt) {
+				   JourneyEventType lastEventType, Instant lastEventTime, Instant updatedAt,
+				   String fareFamily, String cabin, Instant lastAncillaryOfferAt) {
 		if (journeyId == null || journeyId.isBlank()) {
 			throw new IllegalArgumentException("journeyId cannot be null or blank");
 		}
@@ -77,6 +81,9 @@ public class Journey {
 		this.lastEventType = lastEventType;
 		this.lastEventTime = lastEventTime;
 		this.updatedAt = updatedAt;
+		this.fareFamily = fareFamily;
+		this.cabin = cabin;
+		this.lastAncillaryOfferAt = lastAncillaryOfferAt;
 	}
 
 	// Factory Methods
@@ -91,7 +98,7 @@ public class Journey {
 				null,
 				event.occurredAt(), JourneyStage.SEARCHING,
 				BasketStatus.EMPTY, PaymentStatus.NOT_STARTED, BookingStatus.NOT_BOOKED,
-				null, null, event.occurredAt());
+				null, null, event.occurredAt(), null, null, null);
 	}
 
 	public static Journey start(String journeyId, String passengerId, Instant occurredAt) {
@@ -108,7 +115,7 @@ public class Journey {
 				null, null, null,
 				occurredAt, JourneyStage.SEARCHING,
 				BasketStatus.EMPTY, PaymentStatus.NOT_STARTED, BookingStatus.NOT_BOOKED,
-				null, null, occurredAt);
+				null, null, occurredAt, null, null, null);
 	}
 
 	public static Journey createPending(String journeyId, String passengerId, Instant occurredAt) {
@@ -120,9 +127,20 @@ public class Journey {
 			Instant startedAt, JourneyStage currentStage,
 			BasketStatus basketStatus, PaymentStatus paymentStatus, BookingStatus bookingStatus,
 			JourneyEventType lastEventType, Instant lastEventTime, Instant updatedAt) {
+		return rehydrate(journeyId, passengerId, flightContext, channelContext, lastProductContext,
+				startedAt, currentStage, basketStatus, paymentStatus, bookingStatus,
+				lastEventType, lastEventTime, updatedAt, null, null, null);
+	}
+
+	public static Journey rehydrate(String journeyId, String passengerId, FlightContext flightContext,
+			ChannelContext channelContext, ProductContext lastProductContext,
+			Instant startedAt, JourneyStage currentStage,
+			BasketStatus basketStatus, PaymentStatus paymentStatus, BookingStatus bookingStatus,
+			JourneyEventType lastEventType, Instant lastEventTime, Instant updatedAt,
+			String fareFamily, String cabin, Instant lastAncillaryOfferAt) {
 		return new Journey(journeyId, passengerId, flightContext, channelContext, lastProductContext,
 				startedAt, currentStage, basketStatus, paymentStatus, bookingStatus,
-				lastEventType, lastEventTime, updatedAt);
+				lastEventType, lastEventTime, updatedAt, fareFamily, cabin, lastAncillaryOfferAt);
 	}
 
 	// Domain Behaviors
@@ -136,6 +154,7 @@ public class Journey {
 		event.optionalFlightContext().ifPresent(ctx -> this.flightContext = ctx);
 		event.optionalProductContext().ifPresent(ctx -> this.lastProductContext = ctx);
 		event.optionalChannelContext().ifPresent(ctx -> this.channelContext = ctx);
+		captureOffer(event);
 
 		switch (event.getType()) {
 			case FLIGHT_SEARCHED -> handleFlightSearched(event);
@@ -145,7 +164,26 @@ public class Journey {
 			case PAYMENT_FAILED -> handlePaymentFailed(event);
 			case CHECKOUT_ABANDONED -> handleCheckoutAbandoned(event);
 			case BOOKING_CREATED -> handleBookingCreated(event);
+			case ANCILLARY_OFFER_SHOWN -> handleAncillaryOfferShown(event);
 		}
+	}
+
+	/**
+	 * Remembers which fare the passenger is on, because that decides whether an ancillary was ever
+	 * theirs to buy — a bag included in the fare is not a missed sale.
+	 *
+	 * <p>The booked fare outranks a browsed one. Events arrive in order, so a booking's offer
+	 * naturally lands last; the guard only stops a passenger who keeps browsing fares *after*
+	 * booking from overwriting what they actually bought.
+	 */
+	private void captureOffer(JourneyEvent event) {
+		if (event.getType() == JourneyEventType.OFFER_VIEWED && bookingStatus == BookingStatus.BOOKED) {
+			return;
+		}
+		event.optionalOfferContext().ifPresent(offer -> {
+			offer.fareFamily().ifPresent(value -> this.fareFamily = value);
+			offer.cabin().ifPresent(value -> this.cabin = value);
+		});
 	}
 
 	// Getters
@@ -219,6 +257,18 @@ public class Journey {
 		return updatedAt;
 	}
 
+	public Optional<String> getFareFamily() {
+		return Optional.ofNullable(fareFamily);
+	}
+
+	public Optional<String> getCabin() {
+		return Optional.ofNullable(cabin);
+	}
+
+	public Optional<Instant> getLastAncillaryOfferAt() {
+		return Optional.ofNullable(lastAncillaryOfferAt);
+	}
+
 	// Private Event Handlers
 
 	private void handleFlightSearched(JourneyEvent event) {
@@ -257,6 +307,15 @@ public class Journey {
 	private void handleBookingCreated(JourneyEvent event) {
 		this.currentStage = JourneyStage.BOOKED;
 		this.bookingStatus = BookingStatus.BOOKED;
+		markLastEvent(event);
+	}
+
+	/**
+	 * A display changes nothing about where the passenger is. It moves no stage and touches no
+	 * status — recording it as progress would make a rendered card look like intent.
+	 */
+	private void handleAncillaryOfferShown(JourneyEvent event) {
+		this.lastAncillaryOfferAt = event.getOccurredAt();
 		markLastEvent(event);
 	}
 

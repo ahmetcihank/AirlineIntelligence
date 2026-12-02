@@ -64,7 +64,8 @@ public class JpaJourneyRepository implements JourneyRepository {
 		return Journey.rehydrate(entity.getJourneyId(), entity.getPassengerId(), flightContext, channelContext,
 				productContext, entity.getStartedAt(), entity.getCurrentStage(), entity.getBasketStatus(),
 				entity.getPaymentStatus(), entity.getBookingStatus(), entity.getLastEventType(),
-				entity.getLastEventTime(), entity.getUpdatedAt());
+				entity.getLastEventTime(), entity.getUpdatedAt(), entity.getFareFamily(),
+				entity.getCabin(), entity.getLastAncillaryOfferAt());
 	}
 
 	private JourneyEntity toEntity(Journey journey) {
@@ -108,6 +109,12 @@ public class JpaJourneyRepository implements JourneyRepository {
 		entity.setLastEventType(journey.getLastEventType());
 		entity.setLastEventTime(journey.getLastEventTime());
 		entity.setUpdatedAt(journey.getUpdatedAt());
+		// Only ever set, never cleared: the aggregate leaves these null until an event supplies
+		// them, and overwriting a known fare with a null would silently void the outcome layer's
+		// one piece of non-derived input.
+		journey.getFareFamily().ifPresent(entity::setFareFamily);
+		journey.getCabin().ifPresent(entity::setCabin);
+		journey.getLastAncillaryOfferAt().ifPresent(entity::setLastAncillaryOfferAt);
 		return entity;
 	}
 }

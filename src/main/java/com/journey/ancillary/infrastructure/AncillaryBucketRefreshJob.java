@@ -1,6 +1,6 @@
 package com.journey.ancillary.infrastructure;
 
-import com.journey.ancillary.domain.AncillaryBucketRefresher;
+import com.journey.ancillary.application.AncillaryRefreshService;
 import com.journey.ancillary.domain.RefreshResult;
 
 import org.slf4j.Logger;
@@ -20,16 +20,16 @@ public class AncillaryBucketRefreshJob {
 
 	private static final Logger log = LoggerFactory.getLogger(AncillaryBucketRefreshJob.class);
 
-	private final AncillaryBucketRefresher refresher;
+	private final AncillaryRefreshService refreshService;
 
-	public AncillaryBucketRefreshJob(AncillaryBucketRefresher refresher) {
-		this.refresher = refresher;
+	public AncillaryBucketRefreshJob(AncillaryRefreshService refreshService) {
+		this.refreshService = refreshService;
 	}
 
 	@Scheduled(cron = "0 7 * * * *")
 	public void refresh() {
 		try {
-			RefreshResult result = refresher.refresh();
+			RefreshResult result = refreshService.refresh();
 			log.debug("Scheduled ancillary bucket refresh completed at {} ({} rows)",
 					result.refreshedAt(), result.rowCount());
 		}

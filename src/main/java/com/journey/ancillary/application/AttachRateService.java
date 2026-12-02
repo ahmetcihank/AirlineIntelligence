@@ -21,6 +21,7 @@ import com.journey.ancillary.domain.AttachRateCell;
 import com.journey.ancillary.domain.AttachRateGrouping;
 import com.journey.ancillary.domain.AttachRateQuery;
 import com.journey.ancillary.domain.DtdBand;
+import com.journey.ancillary.domain.OutcomeCounts;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -100,19 +101,24 @@ public class AttachRateService {
 	private AttachRateTotals totals(List<AncillaryBucket> buckets) {
 		Map<GrainKey, Long> bookingsByGrain = new HashMap<>();
 		Map<ProductType, Long> attachedByProductType = new EnumMap<>(ProductType.class);
+		// Eligibility is per product type - a fare that includes a bag does not include a meal -
+		// so each type keeps its own denominator rather than sharing the grand total.
+		Map<ProductType, Long> eligibleByProductType = new EnumMap<>(ProductType.class);
 
 		for (AncillaryBucket bucket : buckets) {
 			bookingsByGrain.merge(
 					new GrainKey(bucket.route(), bucket.dtd(), bucket.bucketDate(), bucket.salesChannel()),
 					bucket.bookings(), Math::max);
 			attachedByProductType.merge(bucket.productType(), bucket.attachedBookings(), Long::sum);
+			eligibleByProductType.merge(bucket.productType(), bucket.eligibleBookings(), Long::sum);
 		}
 
 		long bookings = bookingsByGrain.values().stream().mapToLong(Long::longValue).sum();
 
 		Map<ProductType, ProductTypeTotal> byProductType = new EnumMap<>(ProductType.class);
 		attachedByProductType.forEach((productType, attached) -> byProductType.put(productType,
-				new ProductTypeTotal(attached, AncillaryBucket.attachRate(attached, bookings))));
+				new ProductTypeTotal(attached, AncillaryBucket.attachRate(attached,
+						eligibleByProductType.getOrDefault(productType, 0L)))));
 
 		return new AttachRateTotals(bookings, byProductType);
 	}
@@ -133,6 +139,7 @@ public class AttachRateService {
 
 		private long bookings;
 		private long attachedBookings;
+		private OutcomeCounts outcomes = OutcomeCounts.EMPTY;
 		private long pricedAdds;
 		private BigDecimal weightedPrice = BigDecimal.ZERO;
 		private final Map<String, Long> currencyWeights = new LinkedHashMap<>();
@@ -140,6 +147,7 @@ public class AttachRateService {
 		void add(AncillaryBucket bucket) {
 			bookings += bucket.bookings();
 			attachedBookings += bucket.attachedBookings();
+			outcomes = outcomes.plus(bucket.outcomes());
 			if (bucket.avgPrice() != null && bucket.basketAdds() > 0) {
 				weightedPrice = weightedPrice.add(bucket.avgPrice().multiply(BigDecimal.valueOf(bucket.basketAdds())));
 				pricedAdds += bucket.basketAdds();
@@ -150,9 +158,13 @@ public class AttachRateService {
 		}
 
 		AttachRateCell toCell(CellKey key, int minBookings) {
+			// The threshold is applied to the eligible count, not the raw one: a cell whose
+			// bookings were mostly bag-inclusive fares has a thin sample however busy it looks.
+			long eligible = outcomes.eligible();
 			return new AttachRateCell(key.route(), key.dtd(), key.dtdBand(), key.productType(),
-					bookings, attachedBookings, AncillaryBucket.attachRate(attachedBookings, bookings),
-					averagePrice(), dominantCurrency(), bookings < minBookings);
+					bookings, eligible, attachedBookings, outcomes,
+					AncillaryBucket.attachRate(attachedBookings, eligible),
+					averagePrice(), dominantCurrency(), eligible < minBookings);
 		}
 
 		private BigDecimal averagePrice() {

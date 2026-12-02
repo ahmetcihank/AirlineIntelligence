@@ -9,9 +9,12 @@ import java.util.function.Function;
 
 import com.journey.airlinejourney.domain.journeyevent.ProductType;
 import com.journey.airlinejourney.domain.journeyevent.SalesChannel;
+import com.journey.ancillary.application.AncillaryRefreshService;
 import com.journey.ancillary.application.AttachRateReport;
 import com.journey.ancillary.application.AttachRateService;
-import com.journey.ancillary.domain.AncillaryBucketRefresher;
+import com.journey.ancillary.application.LeakageQuery;
+import com.journey.ancillary.application.LeakageReport;
+import com.journey.ancillary.application.LeakageService;
 import com.journey.ancillary.domain.AttachRateGrouping;
 import com.journey.ancillary.domain.AttachRateQuery;
 import com.journey.ancillary.domain.RefreshResult;
@@ -37,12 +40,21 @@ import org.springframework.web.bind.annotation.RestController;
 public class AncillaryController {
 
 	private final AttachRateService attachRateService;
-	private final AncillaryBucketRefresher refresher;
+	private final LeakageService leakageService;
+	private final AncillaryRefreshService refreshService;
+	private final com.journey.ancillary.domain.AncillaryActionPolicy actionPolicy;
+	private final com.journey.ancillary.application.AncillaryProperties properties;
 	private final Clock clock;
 
-	public AncillaryController(AttachRateService attachRateService, AncillaryBucketRefresher refresher, Clock clock) {
+	public AncillaryController(AttachRateService attachRateService, LeakageService leakageService,
+			AncillaryRefreshService refreshService,
+			com.journey.ancillary.domain.AncillaryActionPolicy actionPolicy,
+			com.journey.ancillary.application.AncillaryProperties properties, Clock clock) {
 		this.attachRateService = attachRateService;
-		this.refresher = refresher;
+		this.leakageService = leakageService;
+		this.refreshService = refreshService;
+		this.actionPolicy = actionPolicy;
+		this.properties = properties;
 		this.clock = clock;
 	}
 
@@ -63,8 +75,7 @@ public class AncillaryController {
 			@RequestParam(required = false) Integer minBookings) {
 
 		LocalDate resolvedTo = to != null ? to : LocalDate.now(clock.withZone(ZoneOffset.UTC));
-		LocalDate resolvedFrom = from != null ? from
-				: resolvedTo.minusDays(AttachRateQuery.DEFAULT_WINDOW_DAYS);
+		LocalDate resolvedFrom = from != null ? from : resolvedTo.minusDays(properties.getWindowDays());
 
 		AttachRateQuery query = new AttachRateQuery(
 				csv(route, Function.identity()),
@@ -80,6 +91,53 @@ public class AncillaryController {
 	}
 
 	/**
+	 * Where ancillary revenue is going missing, and why.
+	 *
+	 * <p>{@code route} narrows what comes back, never what the baseline is drawn from: a report
+	 * filtered to one route would leave that route with no peers and therefore nothing to be
+	 * measured against.
+	 */
+	@GetMapping("/leakage")
+	public ResponseEntity<LeakageResponse> leakage(
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+			@RequestParam(required = false) String route,
+			@RequestParam(required = false) String productType,
+			@RequestParam(required = false) Integer top,
+			@RequestParam(required = false) Integer minBookings) {
+
+		LocalDate resolvedTo = to != null ? to : LocalDate.now(clock.withZone(ZoneOffset.UTC));
+		LocalDate resolvedFrom = from != null ? from : resolvedTo.minusDays(properties.getWindowDays());
+
+		LeakageQuery query = new LeakageQuery(
+				csv(route, Function.identity()),
+				csv(productType, value -> parse(ProductType.class, value, "productType")),
+				resolvedFrom,
+				resolvedTo,
+				top == null ? LeakageQuery.DEFAULT_TOP : top,
+				minBookings == null ? AttachRateQuery.DEFAULT_MIN_BOOKINGS : minBookings);
+
+		LeakageReport report = leakageService.leakage(query);
+
+		return ResponseEntity.ok(new LeakageResponse(
+				report.asOf(), report.from(), report.to(), report.peerGroupMode().name(),
+				report.top().stream().map(this::toResponse).toList(),
+				report.cells().stream().map(this::toResponse).toList(),
+				report.totals()));
+	}
+
+	/** Attaches the diagnosis and the suggestion, where the cell earns one. */
+	private LeakageCellResponse toResponse(com.journey.ancillary.domain.LeakageCell cell) {
+		return actionPolicy.recommend(cell)
+				.map(recommendation -> LeakageCellResponse.from(cell,
+						InsightResponse.from(recommendation,
+								com.journey.ancillary.domain.InsightConfidence.of(
+										cell.eligibleBookings(), cell.peerCount())),
+						SuggestedActionResponse.from(recommendation)))
+				.orElseGet(() -> LeakageCellResponse.from(cell, null, null));
+	}
+
+	/**
 	 * Recomputes the bucket now.
 	 *
 	 * <p>Here for demos and for closing the loop in tests; in a deployment with real users this is
@@ -88,7 +146,7 @@ public class AncillaryController {
 	 */
 	@PostMapping("/refresh")
 	public ResponseEntity<RefreshResponse> refresh() {
-		RefreshResult result = refresher.refresh();
+		RefreshResult result = refreshService.refresh();
 		return ResponseEntity.status(HttpStatus.ACCEPTED).body(RefreshResponse.from(result));
 	}
 

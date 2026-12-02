@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -19,7 +20,11 @@ import com.journey.airlinejourney.domain.journeyevent.SalesChannel;
 import com.journey.ancillary.application.AttachRateReport;
 import com.journey.ancillary.application.AttachRateService;
 import com.journey.ancillary.application.AttachRateTotals;
-import com.journey.ancillary.domain.AncillaryBucketRefresher;
+import com.journey.ancillary.application.AncillaryRefreshService;
+import com.journey.ancillary.application.LeakageQuery;
+import com.journey.ancillary.application.LeakageReport;
+import com.journey.ancillary.application.LeakageService;
+import com.journey.ancillary.domain.AncillaryActionPolicy;
 import com.journey.ancillary.domain.AttachRateGrouping;
 import com.journey.ancillary.domain.AttachRateQuery;
 import com.journey.ancillary.domain.RefreshResult;
@@ -37,14 +42,18 @@ class AncillaryControllerTest {
 	private static final LocalDate TODAY = LocalDate.of(2026, 11, 19);
 
 	private AttachRateService service;
-	private AncillaryBucketRefresher refresher;
+	private LeakageService leakageService;
+	private AncillaryRefreshService refreshService;
 	private AncillaryController controller;
 
 	@BeforeEach
 	void setUp() {
 		service = mock(AttachRateService.class);
-		refresher = mock(AncillaryBucketRefresher.class);
-		controller = new AncillaryController(service, refresher, Clock.fixed(NOW, ZoneOffset.UTC));
+		leakageService = mock(LeakageService.class);
+		refreshService = mock(AncillaryRefreshService.class);
+		controller = new AncillaryController(service, leakageService, refreshService,
+				new AncillaryActionPolicy(), new com.journey.ancillary.application.AncillaryProperties(),
+				Clock.fixed(NOW, ZoneOffset.UTC));
 		when(service.attachRate(any())).thenReturn(emptyReport());
 	}
 
@@ -115,8 +124,51 @@ class AncillaryControllerTest {
 	}
 
 	@Test
+	void leakageDefaultsToTheLastThirtyDaysAndTheTopTen() {
+		when(leakageService.leakage(any())).thenReturn(emptyLeakageReport());
+
+		controller.leakage(null, null, null, null, null, null);
+
+		LeakageQuery query = capturedLeakageQuery();
+		assertEquals(TODAY, query.to());
+		assertEquals(TODAY.minusDays(30), query.from());
+		assertEquals(10, query.top());
+		assertEquals(20, query.minBookings());
+	}
+
+	@Test
+	void leakageNarrowsItsOutputButNotItsBaseline() {
+		when(leakageService.leakage(any())).thenReturn(emptyLeakageReport());
+
+		controller.leakage(null, null, "IST-CDG,IST-LHR", "BAG", 3, 50);
+
+		LeakageQuery query = capturedLeakageQuery();
+		assertEquals(List.of("IST-CDG", "IST-LHR"), query.routes());
+		assertEquals(List.of(ProductType.BAG), query.productTypes());
+		assertEquals(3, query.top());
+	}
+
+	@Test
+	void rejectsAnUnknownProductTypeOnLeakage() {
+		assertThrows(IllegalArgumentException.class,
+				() -> controller.leakage(null, null, null, "SUITCASE", null, null));
+	}
+
+	private LeakageQuery capturedLeakageQuery() {
+		ArgumentCaptor<LeakageQuery> captor = ArgumentCaptor.forClass(LeakageQuery.class);
+		verify(leakageService).leakage(captor.capture());
+		return captor.getValue();
+	}
+
+	private LeakageReport emptyLeakageReport() {
+		return new LeakageReport(NOW, TODAY.minusDays(30), TODAY,
+				com.journey.ancillary.domain.PeerGroupMode.ROUTE_META, List.of(), List.of(),
+				java.util.Map.of());
+	}
+
+	@Test
 	void reportsARefreshAsAccepted() {
-		when(refresher.refresh()).thenReturn(new RefreshResult(NOW, 1234, 56));
+		when(refreshService.refresh()).thenReturn(new RefreshResult(NOW, 1234, 56));
 
 		ResponseEntity<RefreshResponse> response = controller.refresh();
 

@@ -41,4 +41,9 @@ public record OfferViewed(
 	public Optional<ChannelContext> optionalChannelContext() {
 		return Optional.ofNullable(channelContext);
 	}
+
+	@Override
+	public Optional<OfferContext> optionalOfferContext() {
+		return Optional.ofNullable(offer);
+	}
 }

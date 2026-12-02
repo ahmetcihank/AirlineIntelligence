@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-import com.journey.demo.DemoApplication;
+import com.journey.demo.JourneyInsightsApplication;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -38,9 +38,9 @@ import tools.jackson.databind.ObjectMapper;
  * {@code ::date}, which only works while Jackson writes it as an ISO string rather than as an
  * array of numbers.
  */
-// DemoApplication lives in com.journey.demo, which is not an ancestor package of this test, so
+// JourneyInsightsApplication lives in com.journey.demo, which is not an ancestor package of this test, so
 // the configuration class has to be named explicitly rather than discovered by walking upwards.
-@SpringBootTest(classes = DemoApplication.class)
+@SpringBootTest(classes = JourneyInsightsApplication.class)
 class JourneyEventPayloadShapeTest {
 
 	private static final LocalDate DEPARTURE = LocalDate.of(2026, 8, 15);

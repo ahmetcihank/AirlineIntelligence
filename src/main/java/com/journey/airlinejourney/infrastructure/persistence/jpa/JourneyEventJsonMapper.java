@@ -1,5 +1,6 @@
 package com.journey.airlinejourney.infrastructure.persistence.jpa;
 
+import com.journey.airlinejourney.domain.journeyevent.AncillaryOfferShown;
 import com.journey.airlinejourney.domain.journeyevent.BookingCreated;
 import com.journey.airlinejourney.domain.journeyevent.CheckoutAbandoned;
 import com.journey.airlinejourney.domain.journeyevent.FlightSearched;
@@ -55,6 +56,7 @@ public class JourneyEventJsonMapper {
 			case PAYMENT_FAILED -> PaymentFailed.class;
 			case CHECKOUT_ABANDONED -> CheckoutAbandoned.class;
 			case BOOKING_CREATED -> BookingCreated.class;
+			case ANCILLARY_OFFER_SHOWN -> AncillaryOfferShown.class;
 		};
 	}
 }

@@ -20,6 +20,7 @@ import com.journey.ancillary.domain.AncillaryBucketRepository;
 import com.journey.ancillary.domain.AttachRateCell;
 import com.journey.ancillary.domain.AttachRateGrouping;
 import com.journey.ancillary.domain.AttachRateQuery;
+import com.journey.ancillary.domain.OutcomeCounts;
 import com.journey.ancillary.domain.DtdBand;
 
 import org.junit.jupiter.api.Test;
@@ -143,10 +144,26 @@ class AttachRateServiceTest {
 				.orElseThrow(() -> new AssertionError("no cell for " + productType));
 	}
 
+	/**
+	 * Every booking eligible: buyers are BOUGHT, the rest saw the offer and passed. Keeps these
+	 * tests about aggregation, with the eligibility rules exercised where they live.
+	 */
 	private AncillaryBucket bucket(int dtd, ProductType productType, SalesChannel channel,
 			long bookings, long attachedBookings) {
+		OutcomeCounts outcomes = new OutcomeCounts(attachedBookings, 0, 0, 0,
+				bookings - attachedBookings, 0, 0);
 		return new AncillaryBucket("IST-LHR", dtd, null, DAY, productType, channel,
-				0, bookings, attachedBookings, attachedBookings, attachedBookings, 0,
+				0, bookings, attachedBookings, attachedBookings, outcomes, attachedBookings, 0,
+				new BigDecimal("45.00"), "EUR");
+	}
+
+	/** A cell whose fares already included the product: eligible is smaller than bookings. */
+	private AncillaryBucket bucketWithIncludedFares(int dtd, ProductType productType, SalesChannel channel,
+			long bookings, long attachedBookings, long includedInFare) {
+		OutcomeCounts outcomes = new OutcomeCounts(attachedBookings, includedInFare, 0, 0,
+				bookings - attachedBookings - includedInFare, 0, 0);
+		return new AncillaryBucket("IST-LHR", dtd, null, DAY, productType, channel,
+				0, bookings, attachedBookings, attachedBookings, outcomes, attachedBookings, 0,
 				new BigDecimal("45.00"), "EUR");
 	}
 

@@ -13,7 +13,7 @@ import org.springframework.modulith.core.ApplicationModules;
  */
 class ModulithStructureTest {
 
-	// Derived from the package rather than the application class: DemoApplication sits in
+	// Derived from the package rather than the application class: JourneyInsightsApplication sits in
 	// com.journey.demo, so bootstrapping from it would only ever see that one package.
 	private final ApplicationModules modules = ApplicationModules.of("com.journey");
 

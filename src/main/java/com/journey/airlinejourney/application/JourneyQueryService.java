@@ -4,6 +4,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +18,7 @@ import com.journey.airlinejourney.domain.journeyevent.JourneyEvent;
 import com.journey.airlinejourney.domain.journeyevent.JourneyEventHistoryRepository;
 import com.journey.airlinejourney.domain.signal.JourneySignal;
 import com.journey.airlinejourney.domain.signal.JourneySignalRepository;
+import com.journey.airlinejourney.spi.JourneyAncillaryOutcomeView;
 
 /**
  * Read-only query use cases for the Journeys screens. Both methods only read already-persisted
@@ -40,17 +42,21 @@ public class JourneyQueryService {
 	private final JourneySignalRepository signalRepository;
 	private final JourneyInsightRepository insightRepository;
 	private final SuggestedActionRepository suggestedActionRepository;
+	// Optional: no downstream read model registered simply means the field is absent.
+	private final ObjectProvider<JourneyAncillaryOutcomeView> ancillaryOutcomeView;
 
 	public JourneyQueryService(JourneyRepository journeyRepository,
 			JourneyEventHistoryRepository eventHistoryRepository,
 			JourneySignalRepository signalRepository,
 			JourneyInsightRepository insightRepository,
-			SuggestedActionRepository suggestedActionRepository) {
+			SuggestedActionRepository suggestedActionRepository,
+			ObjectProvider<JourneyAncillaryOutcomeView> ancillaryOutcomeView) {
 		this.journeyRepository = journeyRepository;
 		this.eventHistoryRepository = eventHistoryRepository;
 		this.signalRepository = signalRepository;
 		this.insightRepository = insightRepository;
 		this.suggestedActionRepository = suggestedActionRepository;
+		this.ancillaryOutcomeView = ancillaryOutcomeView;
 	}
 
 	/**
@@ -96,6 +102,11 @@ public class JourneyQueryService {
 		List<SuggestedAction> suggestedActions = suggestedActionRepository
 				.findByPassengerIdAndJourneyId(passengerId, journeyId);
 
-		return new JourneyDetail(journey, events, signals, insights, suggestedActions);
+		JourneyAncillaryOutcomeView outcomeView = ancillaryOutcomeView.getIfAvailable();
+		java.util.Map<String, String> ancillaryOutcomes = outcomeView == null
+				? java.util.Map.of()
+				: outcomeView.outcomesFor(journeyId);
+
+		return new JourneyDetail(journey, events, signals, insights, suggestedActions, ancillaryOutcomes);
 	}
 }

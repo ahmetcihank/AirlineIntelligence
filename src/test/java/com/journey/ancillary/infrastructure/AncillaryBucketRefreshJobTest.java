@@ -25,21 +25,16 @@ import com.journey.airlinejourney.domain.journeyevent.ProductAddedToBasket;
 import com.journey.airlinejourney.domain.journeyevent.ProductContext;
 import com.journey.airlinejourney.domain.journeyevent.ProductType;
 import com.journey.airlinejourney.domain.journeyevent.SalesChannel;
+import com.journey.airlinejourney.infrastructure.persistence.jpa.AbstractPostgresIntegrationTest;
 import com.journey.ancillary.domain.AncillaryBucketRefresher;
 import com.journey.ancillary.domain.AncillaryBucketRepository;
 import com.journey.ancillary.domain.AttachRateQuery;
 import com.journey.ancillary.domain.RefreshResult;
-import com.journey.demo.DemoApplication;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
 
 /**
  * Covers the refresh path the hourly job drives: freshness moves forward, and a refresh in flight
@@ -51,22 +46,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
  *
  * <p>Requires a running Docker daemon.
  */
-@SpringBootTest(classes = DemoApplication.class)
-@ActiveProfiles("postgres")
-class AncillaryBucketRefreshJobTest {
-
-	static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
-
-	static {
-		POSTGRES.start();
-	}
-
-	@DynamicPropertySource
-	static void datasourceProperties(DynamicPropertyRegistry registry) {
-		registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-		registry.add("spring.datasource.username", POSTGRES::getUsername);
-		registry.add("spring.datasource.password", POSTGRES::getPassword);
-	}
+class AncillaryBucketRefreshJobTest extends AbstractPostgresIntegrationTest {
 
 	private static final LocalDate DEPARTURE = LocalDate.of(2026, 8, 15);
 	private static final FlightContext IST_LHR = new FlightContext("TK1001", "IST", "LHR", DEPARTURE);
@@ -151,9 +131,12 @@ class AncillaryBucketRefreshJobTest {
 
 	@Test
 	void theJobKeepsItsScheduleWhenARefreshFails() {
-		AncillaryBucketRefreshJob job = new AncillaryBucketRefreshJob(() -> {
-			throw new IllegalStateException("database is away");
-		});
+		AncillaryBucketRefreshJob job = new AncillaryBucketRefreshJob(
+				new com.journey.ancillary.application.AncillaryRefreshService(
+						() -> {
+							throw new IllegalStateException("database is away");
+						},
+						null));
 
 		// Spring cancels no further executions only because the job swallows this; letting it
 		// escape would silently stop the hourly refresh after the first blip.

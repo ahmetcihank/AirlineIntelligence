@@ -20,16 +20,14 @@ import com.journey.airlinejourney.domain.journeyevent.SalesChannel;
  * <p>The raw {@code dtd} is kept next to its {@link DtdBand}: the raw value is what analysis and
  * modelling need, the band is what a grid can actually be read at.
  *
- * @param searches        FLIGHT_SEARCHED count for the row's grain. It does not vary by product
- *                        type, so it repeats across the product rows of one grain and must be
- *                        collapsed onto {@code (route, dtd, bucketDate, salesChannel)} before
- *                        being totalled.
- * @param bookings        booking count for the row's grain; repeated per product type in the same
- *                        way as {@code searches}.
- * @param basketAdds      add events for this product type in this cell; not conditional on a
- *                        booking, so a cell can show basket activity with no bookings behind it.
- * @param avgPrice        mean displayed price across this cell's add events, or null when the cell
- *                        has none.
+ * @param searches  FLIGHT_SEARCHED count for the row's grain. It does not vary by product type, so
+ *                  it repeats across the product rows of one grain and must be collapsed onto
+ *                  {@code (route, dtd, bucketDate, salesChannel)} before being totalled.
+ * @param bookings  booking count for the row's grain; repeated per product type in the same way.
+ *                  It is the denominator of nothing — see {@link #eligibleBookings()}.
+ * @param outcomes  why each booking did or did not take this product; always sums to
+ *                  {@code bookings}
+ * @param avgPrice  mean displayed price across this cell's add events, or null when it has none
  */
 public record AncillaryBucket(
 		String route,
@@ -42,6 +40,7 @@ public record AncillaryBucket(
 		long bookings,
 		long attachedBookings,
 		long attachedUnits,
+		OutcomeCounts outcomes,
 		long basketAdds,
 		long basketRemoves,
 		BigDecimal avgPrice,
@@ -65,24 +64,38 @@ public record AncillaryBucket(
 			throw new IllegalArgumentException("salesChannel cannot be null");
 		}
 		dtdBand = dtdBand == null ? DtdBand.of(dtd) : dtdBand;
+		outcomes = outcomes == null ? OutcomeCounts.EMPTY : outcomes;
+	}
+
+	/**
+	 * Bookings that could actually have bought this product: everything except fares that already
+	 * included it and bookings older than offer tracking.
+	 *
+	 * <p>This, not {@code bookings}, is the denominator of every rate and every leakage figure. A
+	 * route selling bag-inclusive fares has fewer bags to sell, not a worse attach rate, and a
+	 * booking from before the offer was measured cannot be judged at all. Dividing by
+	 * {@code bookings} would turn both into invented leakage.
+	 */
+	public long eligibleBookings() {
+		return bookings - outcomes.includedInFare() - outcomes.untracked();
 	}
 
 	/**
 	 * Attach rate for an arbitrary numerator and denominator, so that a cell, a roll-up and a
 	 * grand total all round the same way.
 	 *
-	 * @return empty when there are no bookings. An undefined rate is reported as absent rather
+	 * @return empty when the denominator is zero. An undefined rate is reported as absent rather
 	 *         than as zero: zero is a real and very different answer.
 	 */
-	public static Optional<BigDecimal> attachRate(long attachedBookings, long bookings) {
-		if (bookings <= 0) {
+	public static Optional<BigDecimal> attachRate(long attachedBookings, long eligibleBookings) {
+		if (eligibleBookings <= 0) {
 			return Optional.empty();
 		}
 		return Optional.of(BigDecimal.valueOf(attachedBookings)
-				.divide(BigDecimal.valueOf(bookings), ATTACH_RATE_SCALE, RoundingMode.HALF_UP));
+				.divide(BigDecimal.valueOf(eligibleBookings), ATTACH_RATE_SCALE, RoundingMode.HALF_UP));
 	}
 
 	public Optional<BigDecimal> attachRate() {
-		return attachRate(attachedBookings, bookings);
+		return attachRate(attachedBookings, eligibleBookings());
 	}
 }

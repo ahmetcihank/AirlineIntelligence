@@ -89,7 +89,45 @@ public class JourneyEntity {
 	@Column(name = "updated_at")
 	private Instant updatedAt;
 
+	/**
+	 * The fare the passenger is on. Read by {@code journey_product_outcome} to decide whether an
+	 * ancillary was ever theirs to buy — a bag included in the fare is not a missed sale — so a
+	 * journey left without one makes every bag-inclusive booking look like leakage.
+	 */
+	@Column(name = "fare_family")
+	private String fareFamily;
+
+	@Column(name = "cabin")
+	private String cabin;
+
+	@Column(name = "last_ancillary_offer_at")
+	private Instant lastAncillaryOfferAt;
+
 	protected JourneyEntity() {
+	}
+
+	public String getFareFamily() {
+		return fareFamily;
+	}
+
+	public void setFareFamily(String fareFamily) {
+		this.fareFamily = fareFamily;
+	}
+
+	public String getCabin() {
+		return cabin;
+	}
+
+	public void setCabin(String cabin) {
+		this.cabin = cabin;
+	}
+
+	public Instant getLastAncillaryOfferAt() {
+		return lastAncillaryOfferAt;
+	}
+
+	public void setLastAncillaryOfferAt(Instant lastAncillaryOfferAt) {
+		this.lastAncillaryOfferAt = lastAncillaryOfferAt;
 	}
 
 	public String getJourneyId() {

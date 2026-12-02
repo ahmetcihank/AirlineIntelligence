@@ -8,10 +8,10 @@ import org.springframework.scheduling.annotation.EnableAsync;
 // only activates under the "postgres" profile; the default "inmemory" profile needs no datasource.
 @SpringBootApplication(scanBasePackages = "com.journey")
 @EnableAsync
-public class DemoApplication {
+public class JourneyInsightsApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(DemoApplication.class, args);
+		SpringApplication.run(JourneyInsightsApplication.class, args);
 	}
 
 }

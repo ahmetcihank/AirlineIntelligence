@@ -1,6 +1,7 @@
 package com.journey.airlinejourney.infrastructure.api.journey;
 
 import java.util.List;
+import java.util.Map;
 
 import com.journey.airlinejourney.application.JourneyDetail;
 import com.journey.airlinejourney.domain.journey.Journey;
@@ -8,6 +9,10 @@ import com.journey.airlinejourney.domain.journey.Journey;
 /**
  * Body of {@code GET /journeys/{journeyId}}. The four collections are always present, empty when
  * nothing is persisted.
+ *
+ * <p>{@code ancillaryOutcomes} maps each product type to what became of it on this journey, which
+ * is how an aggregate leakage claim can be checked against a single passenger. Empty for a journey
+ * that never booked.
  */
 public record JourneyDetailResponse(
 		String journeyId,
@@ -17,7 +22,8 @@ public record JourneyDetailResponse(
 		List<JourneyEventResponse> events,
 		List<JourneySignalResponse> signals,
 		List<JourneyInsightResponse> insights,
-		List<SuggestedActionResponse> suggestedActions
+		List<SuggestedActionResponse> suggestedActions,
+		Map<String, String> ancillaryOutcomes
 ) {
 
 	public static JourneyDetailResponse from(JourneyDetail detail) {
@@ -31,7 +37,8 @@ public record JourneyDetailResponse(
 				detail.events().stream().map(JourneyEventResponse::from).toList(),
 				detail.signals().stream().map(JourneySignalResponse::from).toList(),
 				detail.insights().stream().map(JourneyInsightResponse::from).toList(),
-				detail.suggestedActions().stream().map(SuggestedActionResponse::from).toList()
+				detail.suggestedActions().stream().map(SuggestedActionResponse::from).toList(),
+				detail.ancillaryOutcomes()
 		);
 	}
 }

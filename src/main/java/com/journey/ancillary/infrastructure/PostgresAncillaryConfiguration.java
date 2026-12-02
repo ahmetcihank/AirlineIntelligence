@@ -4,6 +4,8 @@ import java.time.Clock;
 
 import com.journey.ancillary.domain.AncillaryBucketRefresher;
 import com.journey.ancillary.domain.AncillaryBucketRepository;
+import com.journey.ancillary.domain.JourneyProductOutcomeRepository;
+import com.journey.ancillary.domain.RouteAncillaryInsightRepository;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -22,6 +24,22 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 class PostgresAncillaryConfiguration {
 
+	/** One bean behind all three reference-data ports; see the in-memory configuration for why. */
+	@Bean
+	JdbcAncillaryReferenceData ancillaryReferenceData(JdbcTemplate jdbcTemplate) {
+		return new JdbcAncillaryReferenceData(jdbcTemplate);
+	}
+
+	@Bean
+	JourneyProductOutcomeRepository journeyProductOutcomeRepository(JdbcTemplate jdbcTemplate) {
+		return new JdbcJourneyProductOutcomeRepository(jdbcTemplate);
+	}
+
+	@Bean
+	RouteAncillaryInsightRepository routeAncillaryInsightRepository(JdbcTemplate jdbcTemplate) {
+		return new JdbcRouteAncillaryInsightRepository(jdbcTemplate);
+	}
+
 	@Bean
 	AncillaryBucketRepository ancillaryBucketRepository(JdbcTemplate jdbcTemplate) {
 		return new JdbcAncillaryBucketRepository(jdbcTemplate);
@@ -34,7 +52,8 @@ class PostgresAncillaryConfiguration {
 	}
 
 	@Bean
-	AncillaryBucketRefreshJob ancillaryBucketRefreshJob(AncillaryBucketRefresher refresher) {
-		return new AncillaryBucketRefreshJob(refresher);
+	AncillaryBucketRefreshJob ancillaryBucketRefreshJob(
+			com.journey.ancillary.application.AncillaryRefreshService refreshService) {
+		return new AncillaryBucketRefreshJob(refreshService);
 	}
 }

@@ -12,6 +12,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.journey.testsupport.EmptyObjectProvider;
+
 import com.journey.airlinejourney.domain.action.SuggestedAction;
 import com.journey.airlinejourney.domain.action.SuggestedActionType;
 import com.journey.airlinejourney.domain.insight.BusinessImpactType;
@@ -59,7 +61,7 @@ class JourneyQueryServiceTest {
 		insightRepository = new InMemoryJourneyInsightRepository();
 		suggestedActionRepository = new InMemorySuggestedActionRepository();
 		queryService = new JourneyQueryService(journeyRepository, eventHistoryRepository, signalRepository,
-				insightRepository, suggestedActionRepository);
+				insightRepository, suggestedActionRepository, EmptyObjectProvider.empty());
 	}
 
 	// GET /journeys

@@ -17,7 +17,7 @@ import com.journey.airlinejourney.domain.insight.JourneyInsight;
 import com.journey.airlinejourney.domain.insight.JourneyInsightRepository;
 import com.journey.airlinejourney.domain.insight.JourneyInsightType;
 import com.journey.airlinejourney.domain.journeyevent.FlightContext;
-import com.journey.demo.DemoApplication;
+import com.journey.demo.JourneyInsightsApplication;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,7 +35,7 @@ import org.springframework.test.context.ActiveProfiles;
  * flight-retail-insight listener is {@code @Async @TransactionalEventListener(AFTER_COMMIT)}, so we
  * poll with Awaitility rather than asserting synchronously.
  */
-@SpringBootTest(classes = DemoApplication.class, properties = "demo.seed-data=false")
+@SpringBootTest(classes = JourneyInsightsApplication.class, properties = "demo.seed-data=false")
 @ActiveProfiles("demo")
 class DemoDataPipelineIntegrationTest {
 
@@ -51,8 +51,7 @@ class DemoDataPipelineIntegrationTest {
 		FlightContext flight = new FlightContext("TK-PIPE", "IST", "FRA", LocalDate.of(2026, 8, 15));
 		String flightKey = flight.flightKey();
 		DemoScenario scenario = new DemoScenario("Pipeline Payment Crisis", flight,
-				AncillaryProfile.risingTowardsDeparture(new BigDecimal("45.00"),
-						0.20, 0.25, 0.32, 0.38, 0.45, 0.50, 0.55),
+				AncillaryProfile.healthy(new BigDecimal("45.00")),
 				2, 3, 0, 0);
 
 		int generated = generator.generate(scenario);

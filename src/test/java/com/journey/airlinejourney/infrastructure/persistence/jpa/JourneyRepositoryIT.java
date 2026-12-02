@@ -69,7 +69,11 @@ class JourneyRepositoryIT extends AbstractPostgresIntegrationTest {
 		ProductContext reloadedProduct = reloaded.getLastProductContext().orElseThrow();
 		assertEquals("PR1", reloadedProduct.productId());
 		assertEquals(ProductType.SEAT, reloadedProduct.productType());
-		assertEquals(new BigDecimal("25.00"), reloadedProduct.price());
+		// Compared numerically, not with equals: product_price is NUMERIC(19,4), so a round trip
+		// comes back as 25.0000. The value survived; only the column's scale is visible, and
+		// asserting on that would be asserting on the DDL rather than on the mapping.
+		assertEquals(0, new BigDecimal("25.00").compareTo(reloadedProduct.price()),
+				() -> "expected 25.00, got " + reloadedProduct.price());
 	}
 
 	@Test

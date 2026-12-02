@@ -22,8 +22,7 @@ class DemoDataGeneratorTest {
 
 	private static final FlightContext FLIGHT =
 			new FlightContext("TK9999", "IST", "AMS", LocalDate.of(2026, 8, 15));
-	private static final AncillaryProfile PROFILE = AncillaryProfile.risingTowardsDeparture(
-			new BigDecimal("45.00"), 0.20, 0.25, 0.32, 0.38, 0.45, 0.50, 0.55);
+	private static final AncillaryProfile PROFILE = AncillaryProfile.healthy(new BigDecimal("45.00"));
 
 	private DemoDataGenerator generatorWithSeed(long seed) {
 		DemoProperties properties = new DemoProperties();

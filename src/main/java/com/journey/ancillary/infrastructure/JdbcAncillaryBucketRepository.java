@@ -14,6 +14,7 @@ import com.journey.ancillary.domain.AncillaryBucket;
 import com.journey.ancillary.domain.AncillaryBucketRepository;
 import com.journey.ancillary.domain.AttachRateQuery;
 import com.journey.ancillary.domain.DtdBand;
+import com.journey.ancillary.domain.OutcomeCounts;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -35,6 +36,8 @@ public class JdbcAncillaryBucketRepository implements AncillaryBucketRepository 
 	private static final String BASE_SQL = """
 			SELECT route, dtd, dtd_band, bucket_date, product_type, sales_channel,
 			       searches, bookings, attached_bookings, attached_units,
+			       bought, included_in_fare, removed_after_pay_fail, added_removed,
+			       shown_not_added, not_shown, untracked,
 			       basket_adds, basket_removes, avg_price, currency
 			  FROM ancillary_daily_bucket
 			 WHERE bucket_date BETWEEN ? AND ?""";
@@ -103,6 +106,14 @@ public class JdbcAncillaryBucketRepository implements AncillaryBucketRepository 
 				rs.getLong("bookings"),
 				rs.getLong("attached_bookings"),
 				rs.getLong("attached_units"),
+				new OutcomeCounts(
+						rs.getLong("bought"),
+						rs.getLong("included_in_fare"),
+						rs.getLong("removed_after_pay_fail"),
+						rs.getLong("added_removed"),
+						rs.getLong("shown_not_added"),
+						rs.getLong("not_shown"),
+						rs.getLong("untracked")),
 				rs.getLong("basket_adds"),
 				rs.getLong("basket_removes"),
 				avgPrice,
